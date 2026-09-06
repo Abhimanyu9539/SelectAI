@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # Model
     openrouter_api_key: SecretStr = SecretStr("")
     openrouter_base_url: str = "https://openrouter.ai/api"
-    agent_model: str = "anthropic/claude-opus-5.5"
+    agent_model: str = "anthropic/claude-sonnet-5.5"
     agent_fallback_model: str = "anthropic/claude-opus-5"
     agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     agent_max_tokens: int = 32000
