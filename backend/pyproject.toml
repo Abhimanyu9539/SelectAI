@@ -14,7 +14,6 @@ dependencies = [
     "sqlalchemy>=2",
     "alembic",
     "psycopg[binary]",
-    "pyodbc",
     "sqlglot",
     "redis>=5",
     "celery[redis]",

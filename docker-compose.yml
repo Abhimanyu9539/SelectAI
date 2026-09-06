@@ -1,0 +1,41 @@
+services:
+  # PLANT_DB and QUALITY_DB (databases plant_db and quality_db, created in Task 10).
+  target-pg:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${TARGET_PG_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - target-pg-data:/var/lib/postgresql/data
+
+  # The app's own databases: selectai, and selectai_test from the init script.
+  # Host port 5434, because 5432 is often taken by another Postgres.
+  app-pg:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: selectai
+      POSTGRES_PASSWORD: selectai
+      POSTGRES_DB: selectai
+    ports:
+      - "5434:5432"
+    volumes:
+      - app-pg-data:/var/lib/postgresql/data
+      - ./infra/app-pg-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+
+volumes:
+  target-pg-data:
+  app-pg-data:
