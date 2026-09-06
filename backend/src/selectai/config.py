@@ -11,14 +11,14 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
-    # extra="ignore": .env also holds Docker-only variables (e.g. MSSQL_SA_PASSWORD).
+    # extra="ignore": .env also holds Docker-only variables (e.g. TARGET_PG_PASSWORD).
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
     )
 
     # App database
-    app_db_url: str = "postgresql+psycopg://selectai:selectai@localhost:5432/selectai"
-    test_app_db_url: str = "postgresql+psycopg://selectai:selectai@localhost:5432/selectai_test"
+    app_db_url: str = "postgresql+psycopg://selectai:selectai@localhost:5434/selectai"
+    test_app_db_url: str = "postgresql+psycopg://selectai:selectai@localhost:5434/selectai_test"
 
     # Redis
     redis_url: str = "redis://localhost:6379/0"
