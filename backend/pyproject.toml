@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "selectai"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic>=2",
+    "pydantic-settings",
+    "sqlalchemy>=2",
+    "alembic",
+    "psycopg[binary]",
+    "pyodbc",
+    "sqlglot",
+    "redis>=5",
+    "celery[redis]",
+    "anthropic",
+    "jiter",
+    "argon2-cffi",
+    "itsdangerous",
+    "cryptography",
+    "pyyaml",
+    "sse-starlette",
+    "opentelemetry-sdk",
+    "opentelemetry-exporter-otlp",
+    "httpx",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "fakeredis"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = ["integration: needs docker compose services", "live: calls OpenRouter (costs money)"]
+addopts = "-m 'not integration and not live'"

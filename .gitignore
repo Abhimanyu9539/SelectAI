@@ -1,0 +1,13 @@
+.env
+.claude/settings.local.json
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+data/generated/
+evals/reports/
+node_modules/
+.next/
+.superpowers/
+.claude/
+docs/
