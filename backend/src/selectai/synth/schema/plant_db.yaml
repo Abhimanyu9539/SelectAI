@@ -1,0 +1,108 @@
+# Descriptions for PLANT_DB. Task 10 writes them into the database as comments,
+# and the agent reads them to choose tables and columns. One plain sentence each, naming the unit.
+
+mills:
+  description: "One row per rolling mill in the plant, with its rated capacity in tonnes per day."
+  columns:
+    mill_id: "Mill identifier (primary key)."
+    mill_code: "Short mill code, M1 to M4."
+    name: "Mill name as people say it, such as 'Mill 3'."
+    mill_type: "Kind of mill: 'hot strip' or 'cold rolling'."
+    capacity_tpd: "Rated capacity in tonnes per day."
+
+shifts:
+  description: "One row per work shift; the plant runs three 8-hour shifts a day."
+  columns:
+    shift_id: "Shift identifier (primary key)."
+    shift_code: "Shift letter: A, B or C."
+    name: "Shift name."
+    start_time: "Time of day the shift starts (A 06:00, B 14:00, C 22:00)."
+    end_time: "Time of day the shift ends; shift C ends at 06:00 the next day."
+
+steel_grades:
+  description: "One row per steel grade the plant rolls, with its minimum yield strength in MPa."
+  columns:
+    grade_id: "Steel grade identifier (primary key)."
+    grade_code: "Grade code, such as 'S355J2' or 'DC04'."
+    family: "Grade family: structural, cold forming, galvanizing or line pipe."
+    min_yield_mpa: "Minimum yield strength in MPa."
+
+production_plan:
+  description: "Planned output in tonnes, one row per mill, shift and day."
+  columns:
+    plan_id: "Plan row identifier (primary key)."
+    plan_date: "Day the plan is for."
+    mill_id: "Mill the plan is for (references mills)."
+    shift_id: "Shift the plan is for (references shifts)."
+    grade_id: "Steel grade planned for that shift (references steel_grades)."
+    planned_tonnes: "Planned output in tonnes for that mill, shift and day."
+
+daily_production:
+  description: "Actual output in tonnes, one row per mill, shift and day; compare it with production_plan for plan versus actual."
+  columns:
+    production_id: "Production row identifier (primary key)."
+    prod_date: "Day the output was produced."
+    mill_id: "Mill that produced the output (references mills)."
+    shift_id: "Shift that produced the output (references shifts)."
+    grade_id: "Steel grade rolled in that shift (references steel_grades)."
+    actual_tonnes: "Actual output in tonnes for that mill, shift and day."
+    coils_produced: "Number of coils produced in that shift."
+    run_hours: "Hours the mill was running in that shift, out of 8."
+
+downtime_events:
+  description: "One row per stoppage of a mill, with its length in minutes."
+  columns:
+    downtime_id: "Stoppage identifier (primary key)."
+    mill_id: "Mill that stopped (references mills)."
+    shift_id: "Shift in which the stoppage started (references shifts)."
+    start_time: "Date and time the stoppage started."
+    end_time: "Date and time the mill restarted."
+    duration_min: "Length of the stoppage in minutes."
+    reason: "Why the mill stopped: 'roll change', 'electrical fault', 'mechanical fault', 'planned maintenance', 'waiting for material' or 'quality hold'."
+    is_planned: "True when the stoppage was planned, such as maintenance; false when it was unplanned."
+    notes: "Optional free-text note from the operator, often empty."
+
+coils:
+  description: "One row per finished steel coil, with its weight in tonnes and its size in mm."
+  columns:
+    coil_id: "Coil identifier (primary key)."
+    coil_number: "Coil number printed on the coil, such as 'C261208M3A007'; QUALITY_DB refers to coils by this number."
+    mill_id: "Mill that rolled the coil (references mills)."
+    shift_id: "Shift in which the coil was rolled (references shifts)."
+    grade_id: "Steel grade of the coil (references steel_grades)."
+    prod_date: "Day the coil was produced."
+    weight_t: "Coil weight in tonnes."
+    thickness_mm: "Strip thickness in mm."
+    width_mm: "Strip width in mm."
+    status: "Where the coil is now: 'in stock', 'dispatched' or 'scrapped'."
+
+coil_events:
+  description: "One row per tracking event in a coil's life, such as rolling, a temperature reading or dispatch; this is the largest table."
+  columns:
+    event_id: "Event identifier (primary key)."
+    coil_id: "Coil the event belongs to (references coils)."
+    event_time: "Date and time of the event."
+    event_type: "Kind of event: 'rolled', 'coiled', 'temperature reading', 'inspected', 'weighed', 'moved', 'packed' or 'dispatched'."
+    location: "Place in the plant where the event happened."
+    temperature_c: "Coil temperature in °C, set only for 'temperature reading' events and empty otherwise."
+
+coil_scrap:
+  description: "Weight of finished coil scrapped, in tonnes, one row per scrapped coil."
+  columns:
+    scrap_id: "Scrap record identifier (primary key)."
+    coil_id: "Coil that was scrapped (references coils)."
+    mill_id: "Mill that rolled the scrapped coil (references mills)."
+    scrap_date: "Day the coil was scrapped."
+    scrap_weight_t: "Weight of finished coil scrapped, in tonnes."
+    reason: "Why the coil was scrapped."
+
+slab_rejections:
+  description: "Slabs rejected before rolling, one row per rejected slab; count rows for the number of rejections."
+  columns:
+    rejection_id: "Rejection identifier (primary key)."
+    slab_number: "Number of the rejected slab."
+    mill_id: "Mill where the slab was rejected (references mills)."
+    grade_id: "Steel grade the slab was meant for (references steel_grades)."
+    reject_date: "Day the slab was rejected."
+    reason: "Why the slab was rejected."
+    slab_weight_t: "Weight of the rejected slab in tonnes."

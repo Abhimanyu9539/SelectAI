@@ -1,0 +1,83 @@
+# Descriptions for QUALITY_DB. Task 10 writes them into the database as comments,
+# and the agent reads them to choose tables and columns. One plain sentence each, naming the unit.
+
+customers:
+  description: "One row per customer that buys steel coils from the plant."
+  columns:
+    customer_id: "Customer identifier (primary key)."
+    name: "Customer company name."
+    country: "Country the customer is based in."
+    segment: "Market the customer serves: 'automotive', 'construction', 'energy' or 'packaging'."
+
+customer_orders:
+  description: "One row per customer order, with the amount ordered in tonnes."
+  columns:
+    order_id: "Order identifier (primary key)."
+    order_number: "Order number as printed on the order papers."
+    customer_id: "Customer who placed the order (references customers)."
+    order_date: "Day the order was placed."
+    grade_code: "Steel grade ordered, such as 'S355J2'; matches steel_grades.grade_code in PLANT_DB."
+    ordered_tonnes: "Amount ordered in tonnes."
+    due_date: "Day the order is due for delivery."
+    status: "Order status: 'open', 'in production', 'shipped' or 'closed'."
+
+dispatches:
+  description: "One row per coil shipped to a customer, with the weight shipped in tonnes."
+  columns:
+    dispatch_id: "Dispatch identifier (primary key)."
+    order_id: "Order the coil was shipped against (references customer_orders)."
+    coil_number: "Number of the shipped coil; matches coils.coil_number in PLANT_DB."
+    dispatch_date: "Day the coil left the plant."
+    tonnes: "Weight shipped in tonnes."
+    truck_number: "Registration number of the truck that carried the coil."
+    destination: "Place the coil was shipped to."
+
+inspections:
+  description: "One row per quality inspection of a finished coil; each coil is inspected once."
+  columns:
+    inspection_id: "Inspection identifier (primary key)."
+    coil_number: "Number of the inspected coil; matches coils.coil_number in PLANT_DB."
+    mill_code: "Code of the mill that rolled the coil, M1 to M4; matches mills.mill_code in PLANT_DB."
+    inspection_date: "Day the coil was inspected."
+    inspector: "Name of the inspector."
+    result: "Inspection outcome: 'pass', 'hold' or 'reject'."
+
+lab_tests:
+  description: "One row per lab test on a sample cut from a coil; about one coil in ten is tested."
+  columns:
+    test_id: "Lab test identifier (primary key)."
+    coil_number: "Number of the coil the sample came from; matches coils.coil_number in PLANT_DB."
+    test_type: "Kind of test: 'tensile', 'hardness', 'chemistry' or 'surface'."
+    sample_date: "Day the sample was taken."
+    lab: "Name of the lab that ran the test."
+
+test_results:
+  description: "One row per property measured in a lab test, with its spec limits; each test has 3 to 5 results."
+  columns:
+    result_id: "Result identifier (primary key)."
+    test_id: "Lab test the result belongs to (references lab_tests)."
+    property: "Name of the property measured."
+    value: "Measured value, in the unit of the property."
+    spec_min: "Lowest value the spec allows; empty when there is no lower limit."
+    spec_max: "Highest value the spec allows; empty when there is no upper limit."
+    within_spec: "True when the value is between spec_min and spec_max; false means the result is out of spec."
+
+defects:
+  description: "One row per defect found in an inspection, with its length in mm; only inspections with result 'hold' or 'reject' have defects."
+  columns:
+    defect_id: "Defect identifier (primary key)."
+    inspection_id: "Inspection that found the defect (references inspections)."
+    defect_type: "Kind of defect: 'scratch', 'edge crack', 'scale', 'dent' or 'coating'."
+    severity: "How serious the defect is: 'minor', 'major' or 'critical'."
+    length_mm: "Length of the defect in mm; empty when it was not measured."
+
+complaints:
+  description: "One row per complaint from a customer about delivered steel or its delivery."
+  columns:
+    complaint_id: "Complaint identifier (primary key)."
+    customer_id: "Customer who complained (references customers)."
+    order_id: "Order the complaint is about (references customer_orders); empty when it is not about one order."
+    complaint_date: "Day the complaint was received."
+    category: "What the complaint is about: 'dimension', 'surface', 'mechanical' or 'delivery'."
+    status: "Complaint status: 'open', 'investigating' or 'closed'."
+    description: "The customer's complaint in their own words."
