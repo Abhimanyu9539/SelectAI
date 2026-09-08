@@ -4,6 +4,7 @@ from pathlib import Path
 from selectai.synth.csv_out import csv_table
 from selectai.synth.plant import MILLS, SHIFTS, STEEL_GRADES, write_production
 from selectai.synth.profiles import PROFILES, table_rng
+from selectai.synth.quality import write_quality
 
 CUSTOMER_COUNT = 40
 NAME_FIRST = [
@@ -38,5 +39,8 @@ def build(profile: str, end_date: date, seed: int, out_dir: Path) -> dict[str, i
     _write(counts, out_dir, "plant_db", "shifts", ["shift_id", "shift_code", "name", "start_time", "end_time"], SHIFTS)
     _write(counts, out_dir, "plant_db", "steel_grades", ["grade_id", "grade_code", "family", "min_yield_mpa"], STEEL_GRADES)
     counts.update(write_production(out_dir / "plant_db", PROFILES[profile], end_date, seed))
-    _write(counts, out_dir, "quality_db", "customers", ["customer_id", "name", "country", "segment"], _customers(seed))
+    customers = _customers(seed)
+    _write(counts, out_dir, "quality_db", "customers", ["customer_id", "name", "country", "segment"], customers)
+    # QUALITY_DB reads back the coils and coil events written above.
+    counts.update(write_quality(out_dir / "quality_db", out_dir / "plant_db", PROFILES[profile], end_date, seed, customers))
     return counts
