@@ -1,0 +1,117 @@
+# Select AI backend: commands
+
+Every command for setting up and running the backend, in the order you run them on a fresh machine.
+
+Unless a step says otherwise, run commands in PowerShell from `backend/` with the virtual environment active:
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+```
+
+## 1. One-time setup
+
+Create the virtual environment and install the backend with its dev tools:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+```
+
+Create `.env` in the **repo root** (not in `backend/`) from the example:
+
+```powershell
+Copy-Item ..\.env.example ..\.env
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # paste into FERNET_KEY
+```
+
+- Two values are empty in the example and must be filled: `FERNET_KEY` (from the command above) and `OPENROUTER_API_KEY`.
+- The other values work as they are for local use.
+- `.env` is never committed.
+
+## 2. Start the Docker services
+
+From the **repo root**:
+
+```powershell
+docker compose up -d
+docker compose ps        # all four services should be running
+```
+
+| Service | Host port | What it is |
+|---|---|---|
+| `target-pg` | 5433 | PLANT_DB and QUALITY_DB (databases `plant_db`, `quality_db`) |
+| `app-pg` | 5434 | The app's own databases: `selectai` (dev) and `selectai_test` (tests) |
+| `redis` | 6379 | Result cache and job queue |
+| `jaeger` | 16686 (UI), 4317 | Tracing |
+
+## 3. Build the synthetic plant databases
+
+Generates the data and loads PLANT_DB and QUALITY_DB, including the read-only login `selectai_ro`:
+
+```powershell
+python -m selectai.synth build --profile small --recreate
+```
+
+- Expected: 18 count lines, including `plant_db.coil_events 138240`.
+- Options: `--profile small|large`, `--end-date YYYY-MM-DD` (default: yesterday), `--seed 42`.
+- `--recreate` drops the two databases first. Without it, the command fails if they already exist.
+- `large` is much bigger and takes a while. Use it to test the real 5,000,000-row scan limit.
+- The `selectai_ro` password is set only when the role is first created. After changing `RO_PASSWORD`, run `ALTER ROLE selectai_ro PASSWORD '...'` on `target-pg` by hand.
+
+## 4. Create the app database tables
+
+```powershell
+alembic upgrade head
+```
+
+- Expected: `Running upgrade  -> 0001`. Running it again does nothing.
+- `alembic current` shows the database's version.
+- To migrate another database: `alembic -x url=postgresql+psycopg://... upgrade head`.
+
+## 5. Create users
+
+Each command asks for the password twice. Passwords need at least 10 characters.
+
+```powershell
+python -m selectai create-user --email admin@local.test --name Admin --role admin
+python -m selectai create-user --email staff@local.test --name Staff --role staff
+```
+
+- Roles: `admin` sees the SQL; `staff` never does.
+- Emails are stored in lowercase, and each email can be used once.
+
+## 6. Register the plant databases (connections)
+
+```powershell
+python -m selectai seed-connections
+```
+
+- Adds PLANT_DB and QUALITY_DB with their **read-only** addresses, stored encrypted.
+- Gives `admin` and `staff` access to all tables on both, with the default scan limit (5,000,000 rows).
+- Safe to run again. It **resets every scan limit to the default**, so re-run `set-scan-limit` afterwards if you changed one.
+- After changing `FERNET_KEY`, run it again, or the stored addresses can't be decrypted.
+
+Change how many rows a role may scan before the app asks for a go-ahead:
+
+```powershell
+python -m selectai set-scan-limit --role staff --connection plant_db --rows 50000
+```
+
+On the small data set, a low limit like this makes the go-ahead card appear.
+
+## 7. Run the tests
+
+```powershell
+pytest                    # fast unit tests
+pytest -m integration     # needs the Docker services (step 2)
+pytest -m live            # calls OpenRouter and COSTS MONEY; run only when needed
+```
+
+- The integration tests wipe and re-migrate `selectai_test`. They never touch the dev database `selectai`.
+- They also rebuild PLANT_DB and QUALITY_DB with the small profile, ending yesterday.
+
+---
+
+When a new command is added to the backend, add it to this file in the step where it belongs.
