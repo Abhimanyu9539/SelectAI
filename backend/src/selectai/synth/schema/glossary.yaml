@@ -1,0 +1,15 @@
+# Business terms per connection. `python -m selectai seed-glossary` loads them into glossary_terms.
+# A term with more than one meaning makes the agent ask the user which one they mean.
+plant_db:
+  - term: scrap
+    meanings:
+      - {label: "Coil scrap by weight", detail: "Tonnes of finished coil scrapped (coil_scrap.scrap_weight_t)", tables: [coil_scrap], columns: [coil_scrap.scrap_weight_t]}
+      - {label: "Rejected slabs by count", detail: "Number of slabs rejected before rolling (rows in slab_rejections)", tables: [slab_rejections], columns: [slab_rejections.rejection_id]}
+  - term: output
+    meanings:
+      - {label: "Actual tonnes produced", detail: "daily_production.actual_tonnes; compare with production_plan.planned_tonnes", tables: [daily_production, production_plan], columns: [daily_production.actual_tonnes]}
+quality_db:
+  - term: rejects
+    meanings:
+      - {label: "Coils rejected at inspection", detail: "inspections with result = 'reject'", tables: [inspections], columns: [inspections.result]}
+      - {label: "Failed lab test results", detail: "test_results with within_spec = false", tables: [test_results], columns: [test_results.within_spec]}

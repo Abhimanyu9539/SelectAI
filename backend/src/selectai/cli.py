@@ -4,6 +4,7 @@
   seed-connections
   set-scan-limit --role admin|staff --connection ID --rows N
   sync-schema --connection ID | --all
+  seed-glossary
 """
 
 import argparse
@@ -13,6 +14,7 @@ import sys
 
 from selectai.appdb.accounts import ROLES, create_user
 from selectai.appdb.session import make_engine, session_factory
+from selectai.catalog.glossary import GLOSSARY_PATH, seed_glossary
 from selectai.catalog.sync import sync_schema
 from selectai.config import get_settings
 from selectai.connections.registry import get_target_url, list_connections, seed_connections, set_scan_limit
@@ -68,6 +70,11 @@ def sync_schema_command(args: argparse.Namespace) -> None:
         print(f"synced {tables} tables from {conn_id}")
 
 
+def seed_glossary_command(args: argparse.Namespace) -> None:
+    rows = run_in_session(seed_glossary)
+    print(f"seeded {rows} glossary meanings from {GLOSSARY_PATH.name}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m selectai")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -92,6 +99,9 @@ def main(argv: list[str] | None = None) -> None:
     target.add_argument("--connection", help="connection id, e.g. plant_db")
     target.add_argument("--all", action="store_true", help="every connection")
     cmd.set_defaults(handler=sync_schema_command)
+
+    cmd = commands.add_parser("seed-glossary", help="replace the business terms with those in glossary.yaml")
+    cmd.set_defaults(handler=seed_glossary_command)
 
     args = parser.parse_args(argv)
     try:

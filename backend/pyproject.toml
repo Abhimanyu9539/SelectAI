@@ -38,5 +38,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+pythonpath = ["."]  # so tests can import shared helpers from tests/fixtures
 markers = ["integration: needs docker compose services", "live: calls OpenRouter (costs money)"]
 addopts = "-m 'not integration and not live'"

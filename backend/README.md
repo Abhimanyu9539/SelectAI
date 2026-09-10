@@ -113,7 +113,18 @@ python -m selectai sync-schema --connection plant_db    # one database
 - Each run replaces what that connection had before. Run it again after rebuilding the plant databases (step 3).
 - Needs the connections from step 6.
 
-## 8. Run the tests
+## 8. Load the business terms (glossary)
+
+```powershell
+python -m selectai seed-glossary
+```
+
+- Expected: `seeded 5 glossary meanings from glossary.yaml`.
+- Reads `src/selectai/synth/schema/glossary.yaml`. Terms such as "scrap" that have more than one meaning make the agent ask which one you mean.
+- Each run replaces the terms of every connection in the file, so after editing the file, run it again.
+- Needs the connections from step 6.
+
+## 9. Run the tests
 
 ```powershell
 pytest                    # fast unit tests
