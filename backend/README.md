@@ -101,7 +101,19 @@ python -m selectai set-scan-limit --role staff --connection plant_db --rows 5000
 
 On the small data set, a low limit like this makes the go-ahead card appear.
 
-## 7. Run the tests
+## 7. Read the plant database schemas
+
+```powershell
+python -m selectai sync-schema --all
+python -m selectai sync-schema --connection plant_db    # one database
+```
+
+- Expected: `synced 10 tables from plant_db` and `synced 8 tables from quality_db`.
+- Reads tables, columns, keys, descriptions and row-count estimates through the read-only login, and stores them in the app database.
+- Each run replaces what that connection had before. Run it again after rebuilding the plant databases (step 3).
+- Needs the connections from step 6.
+
+## 8. Run the tests
 
 ```powershell
 pytest                    # fast unit tests

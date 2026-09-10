@@ -3,6 +3,7 @@
   create-user --email E --name N --role admin|staff
   seed-connections
   set-scan-limit --role admin|staff --connection ID --rows N
+  sync-schema --connection ID | --all
 """
 
 import argparse
@@ -12,8 +13,9 @@ import sys
 
 from selectai.appdb.accounts import ROLES, create_user
 from selectai.appdb.session import make_engine, session_factory
+from selectai.catalog.sync import sync_schema
 from selectai.config import get_settings
-from selectai.connections.registry import seed_connections, set_scan_limit
+from selectai.connections.registry import get_target_url, list_connections, seed_connections, set_scan_limit
 
 
 def run_in_session(work):
@@ -49,6 +51,23 @@ def set_scan_limit_command(args: argparse.Namespace) -> None:
     print(f"scan limit for {args.role} on {args.connection} is now {args.rows:,} rows")
 
 
+def sync_schema_command(args: argparse.Namespace) -> None:
+    async def work(session):
+        ids = [c.id for c in await list_connections(session)] if args.all else [args.connection]
+        key = get_settings().fernet_key.get_secret_value()
+        synced = []
+        for conn_id in ids:
+            url = await get_target_url(session, conn_id, key)
+            synced.append((conn_id, await sync_schema(session, conn_id, url)))
+        return synced
+
+    synced = run_in_session(work)
+    if not synced:
+        sys.exit("error: no connections; run seed-connections first")
+    for conn_id, tables in synced:
+        print(f"synced {tables} tables from {conn_id}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m selectai")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -67,6 +86,12 @@ def main(argv: list[str] | None = None) -> None:
     cmd.add_argument("--connection", required=True, help="connection id, e.g. plant_db")
     cmd.add_argument("--rows", type=int, required=True)
     cmd.set_defaults(handler=set_scan_limit_command)
+
+    cmd = commands.add_parser("sync-schema", help="read tables, columns, keys and descriptions from a target database")
+    target = cmd.add_mutually_exclusive_group(required=True)
+    target.add_argument("--connection", help="connection id, e.g. plant_db")
+    target.add_argument("--all", action="store_true", help="every connection")
+    cmd.set_defaults(handler=sync_schema_command)
 
     args = parser.parse_args(argv)
     try:
