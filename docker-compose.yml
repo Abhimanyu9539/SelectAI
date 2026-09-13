@@ -28,6 +28,18 @@ services:
     ports:
       - "6379:6379"
 
+  # Web UI for redis at http://localhost:5540, already connected to the redis service.
+  redis-ui:
+    image: redis/redisinsight:latest
+    environment:
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_ALIAS: selectai-redis
+    ports:
+      - "5540:5540"
+    depends_on:
+      - redis
+
   jaeger:
     image: jaegertracing/all-in-one:latest
     environment:

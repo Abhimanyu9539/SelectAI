@@ -36,7 +36,7 @@ From the **repo root**:
 
 ```powershell
 docker compose up -d
-docker compose ps        # all four services should be running
+docker compose ps        # all five services should be running
 ```
 
 | Service | Host port | What it is |
@@ -44,7 +44,10 @@ docker compose ps        # all four services should be running
 | `target-pg` | 5433 | PLANT_DB and QUALITY_DB (databases `plant_db`, `quality_db`) |
 | `app-pg` | 5434 | The app's own databases: `selectai` (dev) and `selectai_test` (tests) |
 | `redis` | 6379 | Result cache and job queue |
+| `redis-ui` | 5540 (UI) | Redis Insight: browse Redis at http://localhost:5540 (database `selectai-redis`) |
 | `jaeger` | 16686 (UI), 4317 | Tracing |
+
+- On the first visit to Redis Insight, accept its terms. The `selectai-redis` database then appears in the list.
 
 ## 3. Build the synthetic plant databases
 
