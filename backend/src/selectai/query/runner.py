@@ -27,7 +27,8 @@ class QueryFailed(Exception):
 
 @lru_cache
 def get_engine(url: str) -> Engine:
-    return create_engine(url)
+    # pool_pre_ping: a pooled connection the database dropped (restart, rebuild) is replaced, not used.
+    return create_engine(url, pool_pre_ping=True)
 
 
 def run_select(url: str, sql: str, timeout_s: int, max_rows: int) -> RawResult:

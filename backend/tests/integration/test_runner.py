@@ -57,3 +57,17 @@ def test_unreachable_database_message_has_no_connection_details():
         run_select(url, "SELECT 1", 30, 1000)
     message = str(e.value)
     assert "127.0.0.1" not in message and "s3cret-pw" not in message and "selectai_ro" not in message
+
+
+def test_query_works_after_the_database_drops_pooled_connections(urls):
+    """After a restart or rebuild of the target, the first query must not fail on a dead pooled connection."""
+    from sqlalchemy import create_engine, text
+
+    run_select(urls["plant_db"], "SELECT 1", 30, 10)  # leaves a connection in the pool
+    admin = create_engine(get_settings().plant_db_admin_url)
+    try:
+        with admin.begin() as conn:
+            conn.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'selectai_ro'"))
+    finally:
+        admin.dispose()
+    assert run_select(urls["plant_db"], "SELECT 1", 30, 10).rows == [(1,)]
