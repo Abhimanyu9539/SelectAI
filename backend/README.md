@@ -127,7 +127,27 @@ python -m selectai seed-glossary
 - Each run replaces the terms of every connection in the file, so after editing the file, run it again.
 - Needs the connections from step 6.
 
-## 9. Run the tests
+## 9. Start the worker
+
+The worker runs approved large queries (the ones over the scan limit) and the nightly purge. Run each in its own terminal:
+
+```powershell
+celery -A selectai.worker.celery_app worker --pool=solo --loglevel=info   # Windows needs --pool=solo
+celery -A selectai.worker.celery_app beat --loglevel=info                 # schedules the purge at 02:00 UTC
+```
+
+- Stop either with Ctrl+C.
+- The purge deletes conversations (with their messages and steps) and query runs older than `RETENTION_DAYS` (default 30). Approvals are kept.
+- To run the purge once by hand while a worker is running:
+
+```powershell
+python -c "from selectai.worker.tasks import purge_expired_task; print(purge_expired_task.delay().get(timeout=30))"
+```
+
+- Expected: counts such as `{'conversations': 0, 'query_runs': 0}`, and `succeeded` in the worker log.
+- Needs Redis (step 2) and the connections from step 6.
+
+## 10. Run the tests
 
 ```powershell
 pytest                    # fast unit tests
