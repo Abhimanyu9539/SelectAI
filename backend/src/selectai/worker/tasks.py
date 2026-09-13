@@ -1,0 +1,55 @@
+"""The Celery tasks. They are sync, so each runs its async work in a fresh event loop."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from selectai.appdb.session import make_engine, session_factory
+from selectai.config import get_settings
+from selectai.query.dispatch import run_query
+from selectai.query.runner import QueryFailed, QueryTimeout
+from selectai.worker.celery_app import celery_app
+from selectai.worker.purge import purge_expired
+
+
+def _run_with_app_db[T](work: Callable[[async_sessionmaker[AsyncSession]], Awaitable[T]]) -> T:
+    """Run work(session_factory) on the app database in a new event loop, then close the engine."""
+
+    async def main() -> T:
+        engine = make_engine(get_settings().app_db_url)
+        try:
+            return await work(session_factory(engine))
+        finally:
+            await engine.dispose()
+
+    # psycopg's async mode needs a selector event loop; Windows defaults to Proactor.
+    return asyncio.run(main(), loop_factory=asyncio.SelectorEventLoop)
+
+
+@celery_app.task(name="selectai.run_approved_query")
+def run_approved_query(connection_id: str, final_sql: str) -> dict[str, Any]:
+    """Run an approved over-limit query. The URL is looked up here, so it never travels through Redis."""
+    settings = get_settings()
+    try:
+        result = _run_with_app_db(
+            lambda sf: run_query(sf, settings, connection_id, final_sql, settings.approved_timeout_s))
+    except QueryTimeout as e:
+        return {"error": "timeout", "message": str(e)}
+    except QueryFailed as e:
+        return {"error": "failed", "message": str(e)}
+    return result.model_dump(mode="json")
+
+
+@celery_app.task(name="selectai.purge_expired")
+def purge_expired_task() -> dict[str, int]:
+    """The nightly purge, on the retention window from settings."""
+    retention_days = get_settings().retention_days
+
+    async def purge(sf: async_sessionmaker[AsyncSession]) -> dict[str, int]:
+        async with sf() as session:
+            return await purge_expired(session, datetime.now(UTC), retention_days)
+
+    return _run_with_app_db(purge)
