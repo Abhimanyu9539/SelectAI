@@ -1,0 +1,269 @@
+"""Conversations in the app database: their status, the messages sent to Claude, and the events shown on the page."""
+
+import uuid
+from dataclasses import dataclass, fields
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import case, delete, func, null, select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from selectai.appdb.models import AgentStep, Conversation, Message, QueryRun
+
+
+class ConversationBusy(Exception):
+    """The conversation is already running, or someone else resumed it first. The API maps it to 409."""
+
+
+@dataclass
+class ConversationRow:
+    id: uuid.UUID
+    user_id: uuid.UUID
+    connection_id: str
+    title: str | None
+    status: str
+    turn: int
+    pending: dict[str, Any] | None
+    answer: dict[str, Any] | None
+    error: str | None
+    search_doc: str
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass
+class StoredEvent:
+    seq: int
+    type: str
+    payload: dict[str, Any]
+
+
+def _row(c: Conversation) -> ConversationRow:
+    return ConversationRow(
+        **{f.name: getattr(c, f.name) for f in fields(ConversationRow)}
+    )
+
+
+class ConversationStore:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]):
+        self.session_factory = session_factory
+
+    async def create(
+        self, user_id: uuid.UUID, connection_id: str, question: str
+    ) -> uuid.UUID:
+        """A running conversation on turn 1. The title is a placeholder until the first answer names it."""
+        conversation = Conversation(
+            user_id=user_id,
+            connection_id=connection_id,
+            status="running",
+            turn=1,
+            title=question[:80],
+            search_doc=question,
+        )
+        async with self.session_factory() as session:
+            session.add(conversation)
+            await session.commit()
+        return conversation.id
+
+    async def begin_turn(self, conversation_id: uuid.UUID, question: str) -> int:
+        """Start a follow-up turn and return its number. Raises ConversationBusy unless the last turn ended."""
+        async with self.session_factory() as session:
+            turn = await session.scalar(
+                update(Conversation)
+                .where(
+                    Conversation.id == conversation_id,
+                    Conversation.status.in_(("answered", "failed")),
+                )
+                .values(
+                    status="running",
+                    turn=Conversation.turn + 1,
+                    search_doc=Conversation.search_doc + "\n" + question,
+                    updated_at=func.now(),
+                )
+                .returning(Conversation.turn)
+            )
+            await session.commit()
+        if turn is None:
+            raise ConversationBusy(conversation_id)
+        return turn
+
+    async def append_message(
+        self, conversation_id: uuid.UUID, role: str, content: Any
+    ) -> None:
+        async with self.session_factory() as session:
+            position = await session.scalar(
+                select(func.coalesce(func.max(Message.position), 0) + 1).where(
+                    Message.conversation_id == conversation_id
+                )
+            )
+            session.add(
+                Message(
+                    conversation_id=conversation_id,
+                    position=position,
+                    role=role,
+                    content=content,
+                )
+            )
+            await session.commit()
+
+    async def load_messages(self, conversation_id: uuid.UUID) -> list[dict[str, Any]]:
+        async with self.session_factory() as session:
+            rows = await session.execute(
+                select(Message.role, Message.content)
+                .where(Message.conversation_id == conversation_id)
+                .order_by(Message.position)
+            )
+        return [{"role": role, "content": content} for role, content in rows]
+
+    async def add_event(
+        self, conversation_id: uuid.UUID, turn: int, type: str, payload: dict[str, Any]
+    ) -> int:
+        """Store an event and return its seq, which counts up from 1 within the conversation."""
+        async with self.session_factory() as session:
+            seq = await session.scalar(
+                select(func.coalesce(func.max(AgentStep.seq), 0) + 1).where(
+                    AgentStep.conversation_id == conversation_id
+                )
+            )
+            session.add(
+                AgentStep(
+                    conversation_id=conversation_id,
+                    turn=turn,
+                    seq=seq,
+                    event_type=type,
+                    payload=payload,
+                )
+            )
+            await session.commit()
+        return seq
+
+    async def events_after(
+        self, conversation_id: uuid.UUID, after_seq: int
+    ) -> list[StoredEvent]:
+        async with self.session_factory() as session:
+            rows = await session.execute(
+                select(AgentStep.seq, AgentStep.event_type, AgentStep.payload)
+                .where(
+                    AgentStep.conversation_id == conversation_id,
+                    AgentStep.seq > after_seq,
+                )
+                .order_by(AgentStep.seq)
+            )
+        return [StoredEvent(seq, type, payload) for seq, type, payload in rows]
+
+    async def pause(
+        self, conversation_id: uuid.UUID, status: str, pending: dict[str, Any]
+    ) -> None:
+        await self._update(conversation_id, status=status, pending=pending)
+
+    async def take_pending(
+        self, conversation_id: uuid.UUID, expected_status: str
+    ) -> dict[str, Any] | None:
+        """Claim a paused turn: set it running and hand out its pending. None means someone else resumed first."""
+        async with self.session_factory() as session:
+            # RETURNING gives the new (NULL) pending on PostgreSQL 16, so lock the row and read it first.
+            # A second caller waits on the lock, then finds the status changed and gets no row.
+            row = (
+                await session.execute(
+                    select(Conversation.pending)
+                    .where(
+                        Conversation.id == conversation_id,
+                        Conversation.status == expected_status,
+                    )
+                    .with_for_update()
+                )
+            ).first()
+            if row is None:
+                return None
+            await session.execute(
+                update(Conversation)
+                .where(Conversation.id == conversation_id)
+                .values(status="running", pending=null(), updated_at=func.now())
+            )
+            await session.commit()
+        return row.pending
+
+    async def finish(
+        self, conversation_id: uuid.UUID, answer: dict[str, Any], title: str
+    ) -> None:
+        """Mark the turn answered. Only the first answer names the conversation."""
+        await self._update(
+            conversation_id,
+            status="answered",
+            answer=answer,
+            title=case((Conversation.turn == 1, title), else_=Conversation.title),
+            search_doc=Conversation.search_doc + "\n" + answer["answer"],
+        )
+
+    async def fail(self, conversation_id: uuid.UUID, message: str) -> None:
+        await self._update(conversation_id, status="failed", error=message)
+
+    async def get(self, conversation_id: uuid.UUID) -> ConversationRow | None:
+        async with self.session_factory() as session:
+            conversation = await session.get(Conversation, conversation_id)
+        return None if conversation is None else _row(conversation)
+
+    async def list_for_user(
+        self,
+        user_id: uuid.UUID,
+        q: str | None,
+        connection_id: str | None,
+        limit: int = 50,
+    ) -> list[ConversationRow]:
+        """The user's conversations, newest first. q searches the questions and answers."""
+        query = select(Conversation).where(Conversation.user_id == user_id)
+        if connection_id is not None:
+            query = query.where(Conversation.connection_id == connection_id)
+        if q:
+            # The same expression as the GIN index, so the index serves it.
+            query = query.where(
+                text(
+                    "to_tsvector('english', search_doc) @@ plainto_tsquery('english', :q)"
+                ).bindparams(q=q)
+            )
+        async with self.session_factory() as session:
+            conversations = await session.scalars(
+                query.order_by(Conversation.updated_at.desc()).limit(limit)
+            )
+        return [_row(c) for c in conversations]
+
+    async def delete(self, conversation_id: uuid.UUID) -> None:
+        """Delete the conversation. Its messages and events go with it (ON DELETE CASCADE)."""
+        async with self.session_factory() as session:
+            await session.execute(
+                delete(Conversation).where(Conversation.id == conversation_id)
+            )
+            await session.commit()
+
+    async def fail_stuck_running(self, message: str) -> int:
+        """Fail every running conversation. The API calls this at startup, when no turn can still be running."""
+        async with self.session_factory() as session:
+            result = await session.execute(
+                update(Conversation)
+                .where(Conversation.status == "running")
+                .values(status="failed", error=message, updated_at=func.now())
+            )
+            await session.commit()
+        return result.rowcount
+
+    async def results_for(self, conversation_id: uuid.UUID) -> dict[str, list[str]]:
+        """result_id -> column names, for every result this conversation's queries produced."""
+        async with self.session_factory() as session:
+            rows = await session.execute(
+                select(QueryRun.result_id, QueryRun.result_columns).where(
+                    QueryRun.conversation_id == conversation_id,
+                    QueryRun.result_id.is_not(None),
+                )
+            )
+        return {
+            str(result_id): [c["name"] for c in columns] for result_id, columns in rows
+        }
+
+    async def _update(self, conversation_id: uuid.UUID, **values: Any) -> None:
+        async with self.session_factory() as session:
+            await session.execute(
+                update(Conversation)
+                .where(Conversation.id == conversation_id)
+                .values(**values, updated_at=func.now())
+            )
+            await session.commit()
