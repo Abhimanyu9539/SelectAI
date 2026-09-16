@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
+from opentelemetry import trace
 from pydantic import BaseModel
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import DBAPIError
@@ -18,6 +19,7 @@ from selectai.appdb.models import Approval, Connection, QueryRun
 from selectai.catalog.catalog import Catalog
 from selectai.config import Settings
 from selectai.connections.registry import AccessPolicy, ConnectionInfo, get_target_url
+from selectai.observability.tracing import set_attributes, traced
 from selectai.query.access import check_access
 from selectai.query.dispatch import ApprovedQueryDispatcher, run_query
 from selectai.query.estimate import estimate_rows_scanned, estimate_seconds
@@ -104,7 +106,17 @@ class QueryService:
                             approved=prep.approval_id is not None, run_id=run_id)
 
     async def run(self, ctx: QueryContext, sql: str) -> RunOutcome:
-        """Prepares the query again; never trusts an earlier check."""
+        """Prepares the query again; never trusts an earlier check. Traced as query.run, without the SQL."""
+        with traced("query.run", connection_id=ctx.connection.id) as span:
+            outcome = await self._run(ctx, sql)
+            set_attributes(
+                span, status=outcome.status, rows_scanned_estimate=outcome.rows_scanned_estimate,
+                rows_returned=len(outcome.result.rows) if outcome.result else None,
+                duration_s=outcome.result.duration_s if outcome.result else None,
+            )
+            return outcome
+
+    async def _run(self, ctx: QueryContext, sql: str) -> RunOutcome:
         try:
             prep = await self._prepare(ctx, sql)
         except (QueryRejected, QueryFailed) as e:
@@ -113,6 +125,7 @@ class QueryService:
             return RunOutcome(status="rejected", reason=reason, final_sql=None, rows_scanned_estimate=None,
                               result=None, run_id=run_id)
 
+        trace.get_current_span().set_attribute("sql_hash", prep.sql_hash)
         if prep.needs_approval:
             reason = _over_limit_reason(prep.estimate, ctx.policy.scan_limit)
             run_id = await self._insert_run(ctx, sql, prep, status="needs_approval", error=reason)
