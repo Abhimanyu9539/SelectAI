@@ -259,6 +259,26 @@ class ConversationStore:
             str(result_id): [c["name"] for c in columns] for result_id, columns in rows
         }
 
+    async def query_details(self, result_id: str) -> dict[str, Any] | None:
+        """The query behind a result, for the answer card. None when no query_runs row has that result_id."""
+        try:
+            run_result_id = uuid.UUID(result_id)
+        except ValueError:
+            return None
+        async with self.session_factory() as session:
+            run = await session.scalar(
+                select(QueryRun).where(QueryRun.result_id == run_result_id)
+            )
+        if run is None:
+            return None
+        return {
+            "sql": run.sql,
+            "rows_scanned_estimate": run.rows_scanned_estimate,
+            "rows_returned": run.rows_returned,
+            "truncated": run.truncated,
+            "duration_s": run.duration_s,
+        }
+
     async def _update(self, conversation_id: uuid.UUID, **values: Any) -> None:
         async with self.session_factory() as session:
             await session.execute(
