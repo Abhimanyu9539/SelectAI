@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, text
 from selectai.appdb.models import Base
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
+from tests.fixtures.agent import agent_factory
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 
@@ -48,3 +49,9 @@ async def db(app_db):
     async with engine.begin() as conn:
         await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     await engine.dispose()
+
+
+@pytest.fixture
+async def make_agent(db):
+    """make_agent(script, run_outcomes=None, check_outcomes=None, **settings): a new conversation and its Agent."""
+    return await agent_factory(db)
