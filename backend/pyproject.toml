@@ -30,7 +30,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "fakeredis", "ruff"]
+dev = ["pytest", "pytest-asyncio", "fakeredis", "ruff", "asgi-lifespan"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

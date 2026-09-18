@@ -1,15 +1,21 @@
 import asyncio
 from argparse import Namespace
+from contextlib import AsyncExitStack
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
+from asgi_lifespan import LifespanManager
 from sqlalchemy import create_engine, text
 
+from selectai.api.app import create_app
 from selectai.appdb.models import Base
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
+from selectai.query.dispatch import InlineDispatcher
+from tests.fakes import FakeAnthropic
 from tests.fixtures.agent import agent_factory
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
@@ -49,6 +55,38 @@ async def db(app_db):
     async with engine.begin() as conn:
         await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     await engine.dispose()
+
+
+@pytest.fixture
+async def api(db, app_db):
+    """await api(client=None, **settings): an httpx client on a started app.
+
+    The app runs on the test app database with InlineDispatcher and tracing off. Its model client is
+    `client`, or a FakeAnthropic with an empty script. The app shuts down when the test ends.
+    """
+    async with AsyncExitStack() as stack:
+
+        async def start(client=None, **settings_overrides) -> httpx.AsyncClient:
+            settings = get_settings().model_copy(
+                update={
+                    "app_db_url": app_db,
+                    "tracing_enabled": False,
+                    **settings_overrides,
+                }
+            )
+            app = create_app(
+                settings,
+                client=client or FakeAnthropic([]),
+                dispatcher=InlineDispatcher(session_factory(db.bind), settings),
+            )
+            await stack.enter_async_context(LifespanManager(app))
+            return await stack.enter_async_context(
+                httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=app), base_url="http://test"
+                )
+            )
+
+        yield start
 
 
 @pytest.fixture
