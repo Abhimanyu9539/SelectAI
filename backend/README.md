@@ -147,7 +147,19 @@ python -c "from selectai.worker.tasks import purge_expired_task; print(purge_exp
 - Expected: counts such as `{'conversations': 0, 'query_runs': 0}`, and `succeeded` in the worker log.
 - Needs Redis (step 2) and the connections from step 6.
 
-## 10. Run the tests
+## 10. Start the API
+
+```powershell
+uvicorn --factory selectai.api.app:create_app --reload --loop asyncio:SelectorEventLoop --port 8000
+```
+
+- Open http://localhost:8000/docs to try the endpoints. Sign in with `POST /auth/login` as a user from step 5. The browser keeps the session cookie for the other calls.
+- Keep `--loop asyncio:SelectorEventLoop` on Windows. Without it (and without `--reload`), startup fails with "Psycopg cannot use the 'ProactorEventLoop'".
+- At startup, every conversation still marked as running (cut off by a restart) is marked failed, so its user can ask again.
+- Stop it with Ctrl+C.
+- Needs the Docker services (step 2), the tables (step 4) and the users (step 5). Approved large queries also need the worker (step 9).
+
+## 11. Run the tests
 
 ```powershell
 pytest                    # fast unit tests
