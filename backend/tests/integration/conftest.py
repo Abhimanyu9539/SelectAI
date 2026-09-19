@@ -7,16 +7,13 @@ import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
-from asgi_lifespan import LifespanManager
 from sqlalchemy import create_engine, text
 
-from selectai.api.app import create_app
 from selectai.appdb.models import Base
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
-from selectai.query.dispatch import InlineDispatcher
-from tests.fakes import FakeAnthropic
 from tests.fixtures.agent import agent_factory
+from tests.fixtures.api import make_app, serve
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 
@@ -67,24 +64,10 @@ async def api(db, app_db):
     async with AsyncExitStack() as stack:
 
         async def start(client=None, **settings_overrides) -> httpx.AsyncClient:
-            settings = get_settings().model_copy(
-                update={
-                    "app_db_url": app_db,
-                    "tracing_enabled": False,
-                    **settings_overrides,
-                }
+            app = make_app(
+                app_db, session_factory(db.bind), client, **settings_overrides
             )
-            app = create_app(
-                settings,
-                client=client or FakeAnthropic([]),
-                dispatcher=InlineDispatcher(session_factory(db.bind), settings),
-            )
-            await stack.enter_async_context(LifespanManager(app))
-            return await stack.enter_async_context(
-                httpx.AsyncClient(
-                    transport=httpx.ASGITransport(app=app), base_url="http://test"
-                )
-            )
+            return await stack.enter_async_context(serve(app))
 
         yield start
 
