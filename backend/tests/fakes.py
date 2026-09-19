@@ -1,7 +1,9 @@
 """Stand-ins for the services the agent calls: the model client and the query service."""
 
+import asyncio
 import copy
 import uuid
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import anthropic
@@ -26,26 +28,40 @@ def msg(*blocks: dict, stop_reason: str) -> anthropic.types.Message:
     )
 
 
+ScriptItem = (
+    anthropic.types.Message | Exception | Callable[[dict], anthropic.types.Message]
+)
+
+
 class FakeAnthropic:
     """Stands in for anthropic.AsyncAnthropic. Each messages.stream call takes the next scripted item.
 
     The stream yields no events; get_final_message() returns the item, or raises it if it's an exception.
+    A callable item is called with the request's keyword arguments and gives the response (for example, an
+    answer that names the result_id run_sql returned). With a `gate`, every response waits until it is set.
     `requests` records the keyword arguments of every call.
     """
 
-    def __init__(self, script: list[anthropic.types.Message | Exception]):
+    def __init__(self, script: list[ScriptItem], gate: asyncio.Event | None = None):
         self.script = list(script)
+        self.gate = gate
         self.requests: list[dict] = []
         self.messages = SimpleNamespace(stream=self._stream)
 
     def _stream(self, **kw) -> "_FakeStream":
         self.requests.append(copy.deepcopy(kw))
-        return _FakeStream(self.script.pop(0))
+        item = self.script.pop(0)
+        if callable(item):
+            item = item(kw)
+        return _FakeStream(item, self.gate)
 
 
 class _FakeStream:
-    def __init__(self, item: anthropic.types.Message | Exception):
+    def __init__(
+        self, item: anthropic.types.Message | Exception, gate: asyncio.Event | None
+    ):
         self.item = item
+        self.gate = gate
 
     async def __aenter__(self):
         return self
@@ -60,6 +76,8 @@ class _FakeStream:
         raise StopAsyncIteration
 
     async def get_final_message(self) -> anthropic.types.Message:
+        if self.gate is not None:
+            await self.gate.wait()
         if isinstance(self.item, Exception):
             raise self.item
         return self.item
