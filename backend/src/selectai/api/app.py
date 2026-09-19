@@ -1,4 +1,4 @@
-"""The FastAPI app. Run it with `uvicorn --factory selectai.api.app:create_app --reload --port 8000`.
+"""The FastAPI app. Run it with `uvicorn --factory selectai.api.app:create_app --reload --loop asyncio:SelectorEventLoop --port 8000`.
 
 Paths have no /api prefix: the Next.js app forwards /api/:path* here, so the browser sees one origin.
 """
@@ -14,7 +14,7 @@ from selectai.agent.events import EventBus
 from selectai.agent.gateway import make_client
 from selectai.agent.loop import Agent
 from selectai.agent.store import ConversationStore
-from selectai.api.routes import auth
+from selectai.api.routes import auth, conversations
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import Settings, get_settings
 from selectai.observability.tracing import setup_tracing
@@ -66,9 +66,15 @@ def create_app(
         # Background turns, held here so they aren't garbage-collected while they run.
         app.state.turns: set[asyncio.Task] = set()
         yield
+        # A turn still running is cut off. Its conversation stays running until the next start fails it.
+        turns = list(app.state.turns)
+        for task in turns:
+            task.cancel()
+        await asyncio.gather(*turns, return_exceptions=True)
         await redis.aclose()
         await engine.dispose()
 
     app = FastAPI(title="Select AI", lifespan=lifespan)
     app.include_router(auth.router)
+    app.include_router(conversations.router)
     return app
