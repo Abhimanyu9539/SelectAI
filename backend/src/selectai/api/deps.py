@@ -9,6 +9,7 @@ from fastapi import Cookie, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from selectai.agent.store import ConversationRow
 from selectai.agent.tools import ToolContext
 from selectai.appdb.models import User
 from selectai.auth.sessions import read_session_token
@@ -18,6 +19,7 @@ from selectai.connections.registry import get_connection, get_policy
 from selectai.query.service import QueryContext
 
 SESSION_COOKIE = "selectai_session"
+NOT_FOUND = "Conversation not found."
 
 
 class CurrentUser(BaseModel):
@@ -50,6 +52,19 @@ async def get_current_user(
     if user is None:
         raise HTTPException(401, "Sign in to continue.")
     return CurrentUser(id=user.id, email=user.email, name=user.name, role=user.role)
+
+
+SignedIn = Annotated[CurrentUser, Depends(get_current_user)]
+
+
+async def owned_conversation(
+    app_state, user: CurrentUser, conversation_id: uuid.UUID
+) -> ConversationRow:
+    """The user's conversation. 404 if it doesn't exist or is someone else's, so its existence isn't revealed."""
+    row = await app_state.store.get(conversation_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(404, NOT_FOUND)
+    return row
 
 
 def today_for(settings: Settings) -> date:

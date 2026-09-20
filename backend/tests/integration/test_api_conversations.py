@@ -4,16 +4,10 @@ Turns run on the real QueryService and PLANT_DB; only the model is scripted.
 """
 
 import asyncio
-import json
 
-import anthropic
 import pytest
 
-from selectai.appdb.accounts import create_user
 from selectai.appdb.session import session_factory
-from selectai.catalog.sync import sync_schema
-from selectai.config import get_settings
-from selectai.connections.registry import seed_connections, set_scan_limit
 from tests.fakes import FakeAnthropic, msg
 from tests.fixtures.agent import (
     NO_RESULT_ANSWER,
@@ -24,109 +18,26 @@ from tests.fixtures.agent import (
     tool_use,
 )
 from tests.fixtures.answers import GOOD_ANSWER
-from tests.fixtures.api import make_app, serve
+from tests.fixtures.api import (
+    ADMIN,
+    BIG,
+    CLARIFY,
+    GO_AHEAD,
+    OTHER,
+    STAFF,
+    answer_with_last_result,
+    login,
+    make_app,
+    serve,
+    sql_keys_in,
+    start,
+    wait_for,
+)
 
 pytestmark = pytest.mark.integration
 
-PASSWORD = "correct-horse-battery"
-ADMIN, STAFF, OTHER = "admin@local.test", "staff@local.test", "other@local.test"
 BUSY = "Select AI is still working on this conversation."
 DOWNTIME_QUESTION = "Which mill had the most downtime in the last 7 days?"
-BIG = "SELECT event_id FROM coil_events"  # about 138,240 rows scanned: over the staff limit below
-NARROWER = "SELECT event_id FROM coil_events WHERE coil_id = 1"
-SQL_KEYS = {"sql", "final_sql", "narrower_sql"}
-
-CLARIFY = msg(
-    tool_use(
-        "c1",
-        "ask_user",
-        question="Which scrap do you mean?",
-        options=[
-            {
-                "label": "Slab rejections",
-                "detail": "Slabs rejected at the caster",
-                "tables": ["slab_rejections"],
-            },
-            {
-                "label": "Coil downgrades",
-                "detail": "Coils downgraded at inspection",
-                "tables": ["coils"],
-            },
-        ],
-    ),
-    stop_reason="tool_use",
-)
-GO_AHEAD = msg(
-    tool_use(
-        "g1",
-        "request_go_ahead",
-        sql=BIG,
-        reason="It reads every coil event.",
-        narrower_sql=NARROWER,
-        narrower_label="Only coil 1",
-    ),
-    stop_reason="tool_use",
-)
-
-
-def answer_with_last_result(answer: dict):
-    """A script item: the final answer, pointing at the result the last run_sql in the request made."""
-
-    def respond(request: dict) -> anthropic.types.Message:
-        for message in reversed(request["messages"]):
-            for block in message["content"]:
-                if block.get("type") == "tool_result":
-                    content = json.loads(block["content"])
-                    if "result_id" in content:
-                        return answer_msg({**answer, "result_id": content["result_id"]})
-        raise AssertionError("no run_sql result in the request")
-
-    return respond
-
-
-def sql_keys_in(data) -> list[str]:
-    """Every key named like SQL anywhere in the JSON value."""
-    if isinstance(data, dict):
-        found = [k for k in data if k in SQL_KEYS]
-        return found + [k for v in data.values() for k in sql_keys_in(v)]
-    if isinstance(data, list):
-        return [k for v in data for k in sql_keys_in(v)]
-    return []
-
-
-@pytest.fixture
-async def setup(db):
-    """Three users, both connections, PLANT_DB's synced schema, and a staff scan limit that BIG goes over."""
-    settings = get_settings()
-    for email, role in [(ADMIN, "admin"), (STAFF, "staff"), (OTHER, "admin")]:
-        await create_user(db, email, email.split("@")[0].title(), role, PASSWORD)
-    await seed_connections(db, settings)
-    await sync_schema(db, "plant_db", settings.plant_db_ro_url)
-    await set_scan_limit(db, "staff", "plant_db", 50_000)
-
-
-async def login(http, email):
-    r = await http.post("/auth/login", json={"email": email, "password": PASSWORD})
-    assert r.status_code == 200
-    return r
-
-
-async def start(http, question=QUESTION, connection_id="plant_db") -> str:
-    r = await http.post(
-        "/conversations", json={"question": question, "connection_id": connection_id}
-    )
-    assert r.status_code == 201, r.text
-    return r.json()["id"]
-
-
-async def wait_for(http, cid, *statuses):
-    """GET the conversation every 50 ms until its status is one of these; fail after 5 s."""
-    async with asyncio.timeout(5):
-        while True:
-            r = await http.get(f"/conversations/{cid}")
-            if r.json()["status"] in statuses:
-                return r
-            await asyncio.sleep(0.05)
 
 
 def events_of(r, type: str) -> list[dict]:

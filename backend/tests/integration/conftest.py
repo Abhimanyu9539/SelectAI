@@ -13,7 +13,7 @@ from selectai.appdb.models import Base
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
 from tests.fixtures.agent import agent_factory
-from tests.fixtures.api import make_app, serve
+from tests.fixtures.api import make_app, seed_api_data, serve
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 
@@ -70,6 +70,13 @@ async def api(db, app_db):
             return await stack.enter_async_context(serve(app))
 
         yield start
+
+
+@pytest.fixture
+async def setup(db):
+    """Three users (admin, staff, other admin), both connections, PLANT_DB's synced schema, and a staff
+    scan limit that BIG goes over."""
+    await seed_api_data(db)
 
 
 @pytest.fixture

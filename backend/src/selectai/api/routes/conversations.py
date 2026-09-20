@@ -10,16 +10,17 @@ from collections.abc import Coroutine
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, StringConstraints
 
 from selectai.agent.loop import ResumeInvalid, ResumeReply
-from selectai.agent.store import ConversationBusy, ConversationRow
+from selectai.agent.store import ConversationBusy
 from selectai.agent.tools import ToolContext
 from selectai.api.deps import (
     CurrentUser,
+    SignedIn,
     build_tool_context,
-    get_current_user,
+    owned_conversation,
     today_for,
 )
 from selectai.api.redact import redact_for
@@ -28,7 +29,6 @@ from selectai.connections.registry import UnknownConnection
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
-NOT_FOUND = "Conversation not found."
 UNKNOWN_CONNECTION = "That database isn't available."
 BUSY = "Select AI is still working on this conversation."
 NOT_WAITING = "This conversation isn't waiting for a reply."
@@ -36,7 +36,6 @@ NOT_WAITING = "This conversation isn't waiting for a reply."
 Question = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
 ]
-SignedIn = Annotated[CurrentUser, Depends(get_current_user)]
 
 
 class NewConversation(BaseModel):
@@ -69,7 +68,7 @@ async def follow_up(
     conversation_id: uuid.UUID, body: FollowUp, request: Request, user: SignedIn
 ) -> dict:
     state = request.app.state
-    row = await _own(state, user, conversation_id)
+    row = await owned_conversation(state, user, conversation_id)
     tctx = await _tool_context(state, user, row.connection_id, row.id)
     try:
         await state.agent.start_turn(
@@ -86,7 +85,7 @@ async def resume(
     conversation_id: uuid.UUID, reply: ResumeReply, request: Request, user: SignedIn
 ) -> dict:
     state = request.app.state
-    row = await _own(state, user, conversation_id)
+    row = await owned_conversation(state, user, conversation_id)
     tctx = await _tool_context(state, user, row.connection_id, row.id)
     try:
         prepared = await state.agent.prepare_resume(row.id, reply, tctx)
@@ -114,7 +113,7 @@ async def get_conversation(
     conversation_id: uuid.UUID, request: Request, user: SignedIn
 ) -> dict:
     state = request.app.state
-    row = await _own(state, user, conversation_id)
+    row = await owned_conversation(state, user, conversation_id)
     events = await state.store.events_after(row.id, 0)
     return redact_for(user.role, conversation_detail(row, events))
 
@@ -124,15 +123,8 @@ async def delete_conversation(
     conversation_id: uuid.UUID, request: Request, user: SignedIn
 ) -> None:
     state = request.app.state
-    row = await _own(state, user, conversation_id)
+    row = await owned_conversation(state, user, conversation_id)
     await state.store.delete(row.id)
-
-
-async def _own(state, user: CurrentUser, conversation_id: uuid.UUID) -> ConversationRow:
-    row = await state.store.get(conversation_id)
-    if row is None or row.user_id != user.id:
-        raise HTTPException(404, NOT_FOUND)
-    return row
 
 
 async def _tool_context(
