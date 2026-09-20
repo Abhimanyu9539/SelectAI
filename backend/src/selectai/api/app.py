@@ -14,7 +14,7 @@ from selectai.agent.events import EventBus
 from selectai.agent.gateway import make_client
 from selectai.agent.loop import Agent
 from selectai.agent.store import ConversationStore
-from selectai.api.routes import auth, conversations
+from selectai.api.routes import auth, conversations, events
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import Settings, get_settings
 from selectai.observability.tracing import setup_tracing
@@ -77,4 +77,5 @@ def create_app(
     app = FastAPI(title="Select AI", lifespan=lifespan)
     app.include_router(auth.router)
     app.include_router(conversations.router)
+    app.include_router(events.router)
     return app
