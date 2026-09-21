@@ -1,0 +1,9 @@
+plant_db:
+  - "Which mill had the most downtime in the last 7 days?"
+  - "Show daily output against plan for the last 14 days"
+  - "What is our scrap this month?"
+  - "How many coil events were recorded in the last 30 days?"
+quality_db:
+  - "How many coils were rejected at inspection last week, by mill?"
+  - "Show complaints by customer segment for the last 90 days"
+  - "How many rejects did we have last month?"
