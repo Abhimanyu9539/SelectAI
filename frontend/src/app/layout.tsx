@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
 
+import { TopBar } from "@/components/TopBar";
+
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -20,7 +22,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <Providers>{children}</Providers>
+        <Providers>
+          {/* The top bar hides itself on /login. */}
+          <TopBar />
+          {children}
+        </Providers>
       </body>
     </html>
   );
