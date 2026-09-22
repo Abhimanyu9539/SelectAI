@@ -129,3 +129,10 @@
     @apply font-sans;
   }
 }
+/* The sign-in page's steps rise into place once (used as motion-safe:animate-[rise-in_...]). */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
