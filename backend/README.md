@@ -1,3 +1,4 @@
+
 # Select AI backend: commands
 
 Every command for setting up and running the backend, in the order you run them on a fresh machine.
@@ -39,13 +40,14 @@ docker compose up -d
 docker compose ps        # all five services should be running
 ```
 
-| Service | Host port | What it is |
-|---|---|---|
-| `target-pg` | 5433 | PLANT_DB and QUALITY_DB (databases `plant_db`, `quality_db`) |
-| `app-pg` | 5434 | The app's own databases: `selectai` (dev) and `selectai_test` (tests) |
-| `redis` | 6379 | Result cache and job queue |
-| `redis-ui` | 5540 (UI) | Redis Insight: browse Redis at http://localhost:5540 (database `selectai-redis`) |
-| `jaeger` | 16686 (UI), 4317 | Tracing |
+
+| Service     | Host port        | What it is                                                                       |
+| ------------- | ------------------ | ---------------------------------------------------------------------------------- |
+| `target-pg` | 5433             | PLANT_DB and QUALITY_DB (databases `plant_db`, `quality_db`)                     |
+| `app-pg`    | 5434             | The app's own databases: `selectai` (dev) and `selectai_test` (tests)            |
+| `redis`     | 6379             | Result cache and job queue                                                       |
+| `redis-ui`  | 5540 (UI)        | Redis Insight: browse Redis at http://localhost:5540 (database `selectai-redis`) |
+| `jaeger`    | 16686 (UI), 4317 | Tracing                                                                          |
 
 - On the first visit to Redis Insight, accept its terms. The `selectai-redis` database then appears in the list.
 
@@ -169,6 +171,23 @@ pytest -m live            # calls OpenRouter and COSTS MONEY; run only when need
 
 - The integration tests wipe and re-migrate `selectai_test`. They never touch the dev database `selectai`.
 - They also rebuild PLANT_DB and QUALITY_DB with the small profile, ending yesterday.
+
+## 12. Start the web app
+
+Run these from `frontend/` (Node.js 24; no virtual environment needed):
+
+```powershell
+cd frontend
+npm install        # once, and after package.json changes
+npm run dev        # http://localhost:3000
+npm test           # the frontend unit tests (Vitest)
+npm run lint
+npm run build      # production build, also type-checks
+```
+
+- The web app sends every `/api/...` call to the API at http://localhost:8000 (step 10). To use another address, set `API_ORIGIN` before `npm run dev`.
+- Every page except `/login` needs you to sign in as a user from step 5.
+- Stop the dev server with Ctrl+C.
 
 ---
 
