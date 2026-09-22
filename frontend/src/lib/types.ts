@@ -81,6 +81,15 @@ export type AnswerSpec = {
   tables_used: string[];
 };
 
+/** The query behind an answer, from answer.completed. Staff get it without sql. */
+export type QueryDetails = {
+  sql?: string;
+  rows_scanned_estimate: number | null;
+  rows_returned: number | null;
+  truncated: boolean;
+  duration_s: number | null;
+};
+
 export type ResultColumn = {
   name: string;
   type: "number" | "text" | "date" | "datetime" | "boolean";
