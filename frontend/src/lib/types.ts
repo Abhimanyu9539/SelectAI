@@ -1,0 +1,104 @@
+// The shapes the backend sends. Field names match the API's JSON exactly.
+
+export type Role = "admin" | "staff";
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+};
+
+export type Connection = {
+  id: string;
+  name: string;
+  engine: string;
+  status: string;
+  table_count: number;
+  suggestions: string[];
+};
+
+export type ConversationStatus =
+  | "running"
+  | "awaiting_clarification"
+  | "awaiting_approval"
+  | "answered"
+  | "failed";
+
+export type ConversationSummary = {
+  id: string;
+  title: string | null;
+  connection_id: string;
+  status: ConversationStatus;
+  updated_at: string;
+};
+
+export type StreamEvent = {
+  seq: number;
+  type: string;
+  payload: Record<string, unknown>;
+};
+
+export type ConversationDetail = {
+  id: string;
+  title: string | null;
+  connection_id: string;
+  status: ConversationStatus;
+  turn: number;
+  error: string | null;
+  events: StreamEvent[];
+};
+
+export type SeriesSpec = {
+  column: string;
+  label: string;
+  style: "solid" | "dashed";
+};
+
+export type HighlightSpec = {
+  rule: "lowest y" | "highest y" | "last point";
+  column: string;
+  note: string;
+};
+
+export type ChartSpec = {
+  type: "line" | "bar" | "area" | "table" | "kpi";
+  title: string;
+  x: string | null;
+  y: SeriesSpec[];
+  split_by: string | null;
+  y_unit: string | null;
+  highlight: HighlightSpec | null;
+  reason: string;
+};
+
+export type AnswerSpec = {
+  title: string;
+  answer: string;
+  result_id: string | null;
+  chart: ChartSpec | null;
+  follow_ups: string[];
+  tables_used: string[];
+};
+
+export type ResultColumn = {
+  name: string;
+  type: "number" | "text" | "date" | "datetime" | "boolean";
+};
+
+export type ResultValue = null | boolean | number | string;
+
+/** GET /api/results/{id}. */
+export type QueryResult = {
+  result_id: string;
+  columns: ResultColumn[];
+  rows: ResultValue[][];
+  truncated: boolean;
+};
+
+/** POST /api/conversations/{id}/resume: an option or a typed reply to a clarify, or a go-ahead decision. */
+export type ResumeReply = {
+  choice?: string | null;
+  typed_reply?: string | null;
+  decision?: "run" | "narrower" | "cancel" | null;
+};
