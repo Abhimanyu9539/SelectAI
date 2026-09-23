@@ -37,10 +37,11 @@ function SignedInBar({ pathname }: { pathname: string }) {
 
   return (
     <header className="bg-slate-900 text-slate-300">
-      <nav className="flex h-16 items-center gap-2 px-6">
-        <Link href="/ask" className="mr-6 flex items-center gap-2.5 text-lg font-semibold text-white">
+      <nav className="flex h-16 items-center gap-2 px-4 sm:px-6">
+        <Link href="/ask" className="mr-2 flex items-center gap-2.5 text-lg font-semibold text-white sm:mr-6">
           <LogoMark />
-          Select AI
+          {/* On a phone only the mark shows; the name stays for screen readers. */}
+          <span className="sr-only sm:not-sr-only">Select AI</span>
         </Link>
         {LINKS.map(({ href, label }) => {
           const active =
@@ -51,7 +52,7 @@ function SignedInBar({ pathname }: { pathname: string }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "rounded-lg px-4 py-2 text-sm font-medium outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap outline-none sm:px-4 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
                 active && "bg-slate-800 text-white",
               )}
             >
@@ -60,8 +61,8 @@ function SignedInBar({ pathname }: { pathname: string }) {
           );
         })}
         {me.data && (
-          <div className="ml-auto flex items-center gap-3">
-            <span className="text-sm text-white">{me.data.name}</span>
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <span className="hidden max-w-48 truncate text-sm text-white sm:inline">{me.data.name}</span>
             <Badge variant={me.data.role === "admin" ? "default" : "secondary"}>{me.data.role}</Badge>
             <Button
               variant="ghost"
