@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
+import { Suspense } from "react";
 
 import { TopBar } from "@/components/TopBar";
 
@@ -23,8 +24,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col">
         <Providers>
-          {/* The top bar hides itself on /login. */}
-          <TopBar />
+          {/* The top bar hides itself on /login. It reads the path, which routes like /c/[id] only know
+              per request, so their prerendered shell shows an empty bar until it streams in. */}
+          <Suspense fallback={<div className="h-16 bg-slate-900" />}>
+            <TopBar />
+          </Suspense>
           {children}
         </Providers>
       </body>
