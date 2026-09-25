@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { ChartView } from "@/components/ChartView";
 import { FollowUpBox } from "@/components/FollowUpBox";
 import { LogoMark } from "@/components/LogoMark";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
@@ -13,10 +14,10 @@ import { ResultTable } from "@/components/ResultTable";
 import { StepChips } from "@/components/StepChips";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ApiError, apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, useResult } from "@/lib/api";
 import type { TurnView } from "@/lib/events";
 import { engineName } from "@/lib/format";
-import type { Connection, ConversationDetail } from "@/lib/types";
+import type { ChartSpec, Connection, ConversationDetail } from "@/lib/types";
 import { useConversationStream } from "@/lib/useConversationStream";
 
 export default function ConversationPage() {
@@ -159,6 +160,12 @@ function Conversation({ id }: { id: string }) {
   );
 }
 
+/** The chart, once the rows are in. The table below says if they're loading or have expired. */
+function AnswerChart({ resultId, spec }: { resultId: string; spec: ChartSpec }) {
+  const result = useResult(resultId);
+  return result.data ? <ChartView spec={spec} result={result.data} /> : null;
+}
+
 function Turn({ turn, working, onAskAgain }: { turn: TurnView; working: boolean; onAskAgain?: () => void }) {
   return (
     <section className="space-y-3">
@@ -172,6 +179,9 @@ function Turn({ turn, working, onAskAgain }: { turn: TurnView; working: boolean;
       <div className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
         <StepChips steps={turn.steps} working={working} />
         {turn.answerText && <p className="text-[17px] leading-relaxed whitespace-pre-wrap">{turn.answerText}</p>}
+        {turn.answer?.result_id && turn.answer.answer.chart && (
+          <AnswerChart resultId={turn.answer.result_id} spec={turn.answer.answer.chart} />
+        )}
         {turn.answer?.result_id && <ResultTable resultId={turn.answer.result_id} />}
         {turn.error && (
           <Alert variant="destructive">
