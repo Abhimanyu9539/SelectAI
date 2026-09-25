@@ -11,6 +11,7 @@ import { FollowUpBox } from "@/components/FollowUpBox";
 import { LogoMark } from "@/components/LogoMark";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
 import { ResultTable } from "@/components/ResultTable";
+import { SqlPanel } from "@/components/SqlPanel";
 import { StepChips } from "@/components/StepChips";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -112,6 +113,7 @@ function Conversation({ id }: { id: string }) {
             <Turn
               key={turn.turn}
               turn={turn}
+              engine={engine}
               working={turn === lastTurn && view.status === "running"}
               onAskAgain={turn === lastTurn && view.status === "failed" ? () => send(turn.question) : undefined}
             />
@@ -166,7 +168,17 @@ function AnswerChart({ resultId, spec }: { resultId: string; spec: ChartSpec }) 
   return result.data ? <ChartView spec={spec} result={result.data} /> : null;
 }
 
-function Turn({ turn, working, onAskAgain }: { turn: TurnView; working: boolean; onAskAgain?: () => void }) {
+function Turn({
+  turn,
+  engine,
+  working,
+  onAskAgain,
+}: {
+  turn: TurnView;
+  engine: string;
+  working: boolean;
+  onAskAgain?: () => void;
+}) {
   return (
     <section className="space-y-3">
       <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-primary px-5 py-3 whitespace-pre-wrap text-primary-foreground">
@@ -183,6 +195,7 @@ function Turn({ turn, working, onAskAgain }: { turn: TurnView; working: boolean;
           <AnswerChart resultId={turn.answer.result_id} spec={turn.answer.answer.chart} />
         )}
         {turn.answer?.result_id && <ResultTable resultId={turn.answer.result_id} />}
+        {turn.answer && <SqlPanel query={turn.answer.query} engine={engine} />}
         {turn.error && (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
