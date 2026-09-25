@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { ChartView } from "@/components/ChartView";
+import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { FollowUpBox } from "@/components/FollowUpBox";
 import { LogoMark } from "@/components/LogoMark";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
@@ -168,6 +169,16 @@ function AnswerChart({ resultId, spec }: { resultId: string; spec: ChartSpec }) 
   return result.data ? <ChartView spec={spec} result={result.data} /> : null;
 }
 
+/** What can be done with an answer's rows, once they're in: an expired result has nothing to export. */
+function AnswerActions({ resultId }: { resultId: string }) {
+  const result = useResult(resultId);
+  return result.data ? (
+    <div className="flex flex-wrap gap-2 border-t pt-4">
+      <ExportCsvButton resultId={resultId} />
+    </div>
+  ) : null;
+}
+
 function Turn({
   turn,
   engine,
@@ -196,6 +207,7 @@ function Turn({
         )}
         {turn.answer?.result_id && <ResultTable resultId={turn.answer.result_id} />}
         {turn.answer && <SqlPanel query={turn.answer.query} engine={engine} />}
+        {turn.answer?.result_id && <AnswerActions resultId={turn.answer.result_id} />}
         {turn.error && (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
