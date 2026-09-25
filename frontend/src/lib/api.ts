@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { User } from "./types";
+import type { QueryResult, User } from "./types";
 
 /** A non-2xx answer from the API. `detail` is FastAPI's message, ready to show. */
 export class ApiError extends Error {
@@ -49,4 +49,12 @@ async function errorDetail(res: Response): Promise<string> {
 /** The signed-in user. */
 export function useMe() {
   return useQuery({ queryKey: ["me"], queryFn: () => apiFetch<User>("/auth/me") });
+}
+
+/** The rows behind an answer. The chart and the table share one fetch. */
+export function useResult(resultId: string) {
+  return useQuery({
+    queryKey: ["result", resultId],
+    queryFn: () => apiFetch<QueryResult>(`/results/${resultId}?format=json`),
+  });
 }

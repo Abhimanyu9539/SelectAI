@@ -7,11 +7,10 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
-import { ApiError, apiFetch } from "@/lib/api";
+import { ApiError, useResult } from "@/lib/api";
 import type { QueryResult, ResultColumn, ResultValue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -24,10 +23,7 @@ const initialState = { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } };
 
 /** The rows behind an answer, 25 to a page. */
 export function ResultTable({ resultId }: { resultId: string }) {
-  const result = useQuery({
-    queryKey: ["result", resultId],
-    queryFn: () => apiFetch<QueryResult>(`/results/${resultId}?format=json`),
-  });
+  const result = useResult(resultId);
 
   if (result.isPending) {
     return <p className="text-sm text-muted-foreground">Loading the result…</p>;
