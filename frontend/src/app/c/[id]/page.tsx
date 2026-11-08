@@ -10,6 +10,7 @@ import { ChartView } from "@/components/ChartView";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { FollowUpBox } from "@/components/FollowUpBox";
+import { GoAheadCard } from "@/components/GoAheadCard";
 import { LogoMark } from "@/components/LogoMark";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
 import { ResultTable } from "@/components/ResultTable";
@@ -206,10 +207,12 @@ function Turn({
         <LogoMark className="size-6 rounded-md text-[10px]" />
         Select AI
         {turn.clarify && <span className="font-normal text-muted-foreground">needs one detail</span>}
+        {turn.approval && <span className="font-normal text-muted-foreground">waiting for your go-ahead</span>}
       </p>
       <div className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
         <StepChips steps={turn.steps} working={working} />
         {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
+        {turn.approval && <GoAheadCard conversationId={conversationId} request={turn.approval} reconnect={reconnect} />}
         {turn.answerText && <p className="text-[17px] leading-relaxed whitespace-pre-wrap">{turn.answerText}</p>}
         {turn.answer?.result_id && turn.answer.answer.chart && (
           <AnswerChart resultId={turn.answer.result_id} spec={turn.answer.answer.chart} />
