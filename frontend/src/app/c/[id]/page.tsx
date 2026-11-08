@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { ChartView } from "@/components/ChartView";
+import { ClarifyCard } from "@/components/ClarifyCard";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { FollowUpBox } from "@/components/FollowUpBox";
 import { LogoMark } from "@/components/LogoMark";
@@ -114,7 +115,9 @@ function Conversation({ id }: { id: string }) {
             <Turn
               key={turn.turn}
               turn={turn}
+              conversationId={id}
               engine={engine}
+              reconnect={reconnect}
               working={turn === lastTurn && view.status === "running"}
               onAskAgain={turn === lastTurn && view.status === "failed" ? () => send(turn.question) : undefined}
             />
@@ -181,12 +184,16 @@ function AnswerActions({ resultId }: { resultId: string }) {
 
 function Turn({
   turn,
+  conversationId,
   engine,
+  reconnect,
   working,
   onAskAgain,
 }: {
   turn: TurnView;
+  conversationId: string;
   engine: string;
+  reconnect: () => void;
   working: boolean;
   onAskAgain?: () => void;
 }) {
@@ -198,9 +205,11 @@ function Turn({
       <p className="flex items-center gap-2 text-sm font-medium">
         <LogoMark className="size-6 rounded-md text-[10px]" />
         Select AI
+        {turn.clarify && <span className="font-normal text-muted-foreground">needs one detail</span>}
       </p>
       <div className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
         <StepChips steps={turn.steps} working={working} />
+        {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
         {turn.answerText && <p className="text-[17px] leading-relaxed whitespace-pre-wrap">{turn.answerText}</p>}
         {turn.answer?.result_id && turn.answer.answer.chart && (
           <AnswerChart resultId={turn.answer.result_id} spec={turn.answer.answer.chart} />
