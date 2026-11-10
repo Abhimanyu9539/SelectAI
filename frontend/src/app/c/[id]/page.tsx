@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Database, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { ChartView } from "@/components/ChartView";
 import { ClarifyCard } from "@/components/ClarifyCard";
@@ -60,6 +60,15 @@ function Conversation({ id }: { id: string }) {
   const [sentAt, setSentAt] = useState<number | null>(null);
   const sending = sentAt === view.turns.length;
 
+  // Like a chat: once the turn a send started shows up, scroll its question to the top of the screen.
+  const lastTurnRef = useRef<HTMLDivElement>(null);
+  const sentTurn = sentAt === null ? undefined : view.turns[sentAt]?.turn;
+  useEffect(() => {
+    if (sentTurn !== undefined) {
+      lastTurnRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [sentTurn]);
+
   function send(question: string, onSent?: () => void) {
     if (sending) {
       return;
@@ -91,7 +100,8 @@ function Conversation({ id }: { id: string }) {
   const canSend = view.status === "answered" || view.status === "failed";
 
   return (
-    <main className="flex-1">
+    // Fills the window under the 4rem top bar: the top bar and the title stay in sight, only the turns scroll.
+    <main className="flex h-[calc(100dvh-4rem)] flex-col">
       <div className="border-b bg-card">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
           <div className="min-w-0">
@@ -109,59 +119,77 @@ function Conversation({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-6xl gap-8 px-6 py-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-8">
-          {view.turns.length === 0 && <p className="text-muted-foreground">Loading the conversation…</p>}
-          {view.turns.map((turn) => (
-            <Turn
-              key={turn.turn}
-              turn={turn}
-              conversationId={id}
-              engine={engine}
-              reconnect={reconnect}
-              working={turn === lastTurn && view.status === "running"}
-              onAskAgain={turn === lastTurn && view.status === "failed" ? () => send(turn.question) : undefined}
-            />
-          ))}
+      {/* relative: absolutely placed children (like a running step's sr-only label) stay inside this scroll
+          area. Otherwise they stretch the window, which then scrolls the headers away. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid max-w-6xl gap-8 px-6 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pb-0">
+          <div className="min-w-0 space-y-8">
+            {view.turns.length === 0 && <p className="text-muted-foreground">Loading the conversation…</p>}
+            {view.turns.map((turn) => {
+              const last = turn === lastTurn;
+              // The latest turn fills the space between the title and the follow-up box, so its question can
+              // reach the top before the answer is in.
+              return (
+                <div
+                  key={turn.turn}
+                  ref={last ? lastTurnRef : undefined}
+                  className={last ? "min-h-[calc(100dvh-18rem)] scroll-mt-6 space-y-8" : undefined}
+                >
+                  <Turn
+                    turn={turn}
+                    conversationId={id}
+                    engine={engine}
+                    reconnect={reconnect}
+                    working={last && view.status === "running"}
+                    onAskAgain={last && view.status === "failed" ? () => send(turn.question) : undefined}
+                  />
 
-          {lastTurn?.answer && view.status === "answered" && lastTurn.answer.answer.follow_ups.length > 0 && (
-            <section>
-              <h2 className="text-sm font-semibold text-muted-foreground">Ask next</h2>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {lastTurn.answer.answer.follow_ups.map((question) => (
-                  <li key={question}>
-                    <button
-                      type="button"
-                      onClick={() => send(question)}
-                      disabled={sending}
-                      className="rounded-full border bg-card px-4 py-2 text-left text-sm text-primary transition-colors outline-none hover:border-primary/40 hover:bg-primary/5 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
-                    >
-                      {question}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+                  {last && turn.answer && view.status === "answered" && turn.answer.answer.follow_ups.length > 0 && (
+                    <section>
+                      <h2 className="text-sm font-semibold text-muted-foreground">Ask next</h2>
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {turn.answer.answer.follow_ups.map((question) => (
+                          <li key={question}>
+                            <button
+                              type="button"
+                              onClick={() => send(question)}
+                              disabled={sending}
+                              className="rounded-full border bg-card px-4 py-2 text-left text-sm text-primary transition-colors outline-none hover:border-primary/40 hover:bg-primary/5 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
+                            >
+                              {question}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </div>
+              );
+            })}
 
-          <FollowUpBox
-            database={database}
-            disabled={!canSend}
-            pending={sending}
-            error={followUp.error?.message ?? null}
-            onSend={send}
-          />
+            {/* Stays at the bottom while the turns scroll behind it. */}
+            <div className="sticky bottom-0 bg-background pt-2 pb-4">
+              <FollowUpBox
+                database={database}
+                disabled={!canSend}
+                pending={sending}
+                error={followUp.error?.message ?? null}
+                onSend={send}
+              />
+            </div>
+          </div>
+
+          {/* Stays in sight while the turns scroll. */}
+          <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
+            {latest?.answer && (
+              <>
+                <QueryDetails database={database} engine={engine} query={latest.answer.query} steps={latest.steps.length} />
+                <TablesUsed tables={latest.answer.answer.tables_used} />
+              </>
+            )}
+            <Guardrails />
+          </aside>
         </div>
-
-        <aside className="space-y-4">
-          {latest?.answer && (
-            <>
-              <QueryDetails database={database} engine={engine} query={latest.answer.query} steps={latest.steps.length} />
-              <TablesUsed tables={latest.answer.answer.tables_used} />
-            </>
-          )}
-          <Guardrails />
-        </aside>
       </div>
     </main>
   );
