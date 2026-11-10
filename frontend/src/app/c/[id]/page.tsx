@@ -20,6 +20,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch, useResult } from "@/lib/api";
 import type { TurnView } from "@/lib/events";
+import { kpiShowsWholeResult } from "@/lib/chart";
 import { engineName } from "@/lib/format";
 import type { ChartSpec, Connection, ConversationDetail } from "@/lib/types";
 import { useConversationStream } from "@/lib/useConversationStream";
@@ -202,6 +203,12 @@ function AnswerChart({ resultId, spec }: { resultId: string; spec: ChartSpec }) 
   return result.data ? <ChartView spec={spec} result={result.data} /> : null;
 }
 
+/** The rows as a table, unless the big number above is the only value. It still says if they're loading or expired. */
+function AnswerTable({ resultId, chart }: { resultId: string; chart: ChartSpec | null }) {
+  const result = useResult(resultId);
+  return result.data && kpiShowsWholeResult(chart, result.data) ? null : <ResultTable resultId={resultId} />;
+}
+
 /** What can be done with an answer's rows, once they're in: an expired result has nothing to export. */
 function AnswerActions({ resultId }: { resultId: string }) {
   const result = useResult(resultId);
@@ -246,7 +253,7 @@ function Turn({
         {turn.answer?.result_id && turn.answer.answer.chart && (
           <AnswerChart resultId={turn.answer.result_id} spec={turn.answer.answer.chart} />
         )}
-        {turn.answer?.result_id && <ResultTable resultId={turn.answer.result_id} />}
+        {turn.answer?.result_id && <AnswerTable resultId={turn.answer.result_id} chart={turn.answer.answer.chart} />}
         {turn.answer && <SqlPanel query={turn.answer.query} engine={engine} />}
         {turn.answer?.result_id && <AnswerActions resultId={turn.answer.result_id} />}
         {turn.error && (

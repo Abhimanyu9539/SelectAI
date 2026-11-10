@@ -15,6 +15,16 @@ const SURFACE = "#ffffff";
 const X_AXIS = { axisLine: { lineStyle: { color: GRID } }, axisTick: { show: false } };
 const DAY_LABELS = { year: "{yyyy}", month: "{d} {MMM}", day: "{d} {MMM}" };
 
+/** True when a kpi's big number is the result's only value, so a table of it would only repeat it. */
+export function kpiShowsWholeResult(spec: ChartSpec | null, result: QueryResult): boolean {
+  return (
+    spec?.type === "kpi" &&
+    result.rows.length === 1 &&
+    result.columns.length === 1 &&
+    result.columns[0].name === spec.y[0]?.column
+  );
+}
+
 type Row = ResultValue[];
 type Plotted = { name: string; y: SeriesSpec; group: ResultValue; rows: Row[] };
 

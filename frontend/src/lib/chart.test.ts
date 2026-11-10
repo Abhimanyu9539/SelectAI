@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chartSpecToOption } from "./chart";
+import { chartSpecToOption, kpiShowsWholeResult } from "./chart";
 import type { ChartSpec, QueryResult } from "./types";
 
 // The parts of the option these tests read.
@@ -215,5 +215,42 @@ describe("chartSpecToOption on a narrow chart", () => {
   it("drops x-axis labels that would overlap", () => {
     expect(read(spec({}), daily).xAxis.axisLabel.hideOverlap).toBe(true);
     expect(read(spec({ type: "bar", x: "mill" }), byMill).xAxis.axisLabel.hideOverlap).toBe(true);
+  });
+});
+
+describe("kpiShowsWholeResult", () => {
+  const kpi = spec({ type: "kpi", x: null, y: [{ column: "event_count", label: "Coil events", style: "solid" }], y_unit: null });
+  const oneCell: QueryResult = {
+    result_id: "r3",
+    columns: [{ name: "event_count", type: "number" }],
+    rows: [[35151]],
+    truncated: false,
+  };
+
+  it("is true when the big number is the result's only value", () => {
+    expect(kpiShowsWholeResult(kpi, oneCell)).toBe(true);
+  });
+
+  it("is false when the row has more columns than the big number", () => {
+    const withRange: QueryResult = {
+      ...oneCell,
+      columns: [...oneCell.columns, { name: "from_date", type: "date" }],
+      rows: [[35151, "2026-11-20"]],
+    };
+    expect(kpiShowsWholeResult(kpi, withRange)).toBe(false);
+  });
+
+  it("is false when there is more than one row", () => {
+    expect(kpiShowsWholeResult(kpi, { ...oneCell, rows: [[35151], [120]] })).toBe(false);
+  });
+
+  it("is false for another chart, or none", () => {
+    expect(kpiShowsWholeResult(spec({ type: "table", x: null, y: kpi.y }), oneCell)).toBe(false);
+    expect(kpiShowsWholeResult(null, oneCell)).toBe(false);
+  });
+
+  it("is false when the big number reads a column the result doesn't have", () => {
+    const other = spec({ type: "kpi", x: null, y: [{ column: "total", label: "Total", style: "solid" }] });
+    expect(kpiShowsWholeResult(other, oneCell)).toBe(false);
   });
 });
