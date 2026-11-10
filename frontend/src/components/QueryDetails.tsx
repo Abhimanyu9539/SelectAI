@@ -33,7 +33,7 @@ export function QueryDetails({
 
   return (
     <Panel title="Query details">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
         {rows.map(([name, value]) => (
           <div key={name} className="contents">
             <dt className="text-muted-foreground">{name}</dt>
@@ -52,9 +52,9 @@ export function TablesUsed({ tables }: { tables: string[] }) {
   }
   return (
     <Panel title="Tables used">
-      <ul className="flex flex-wrap gap-2">
+      <ul className="flex flex-wrap gap-1.5">
         {tables.map((table) => (
-          <li key={table} className="rounded-md bg-muted px-2 py-1 font-mono text-sm">
+          <li key={table} className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs">
             {table}
           </li>
         ))}
@@ -69,7 +69,7 @@ const GUARDRAILS = ["SELECT statements only", "Row cap of 1,000", "30-second tim
 export function Guardrails() {
   return (
     <Panel title="Guardrails on every run">
-      <ul className="space-y-2 text-sm">
+      <ul className="space-y-1 text-sm">
         {GUARDRAILS.map((rule) => (
           <li key={rule} className="flex items-center gap-2">
             <Check aria-hidden className="size-4 shrink-0 text-emerald-600" />
@@ -83,8 +83,8 @@ export function Guardrails() {
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border bg-card p-5">
-      <h2 className="mb-3 font-heading font-semibold">{title}</h2>
+    <section className="rounded-xl border bg-card p-4">
+      <h2 className="mb-2 font-heading text-sm font-semibold">{title}</h2>
       {children}
     </section>
   );

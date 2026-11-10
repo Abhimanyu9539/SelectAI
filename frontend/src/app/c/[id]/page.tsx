@@ -179,8 +179,9 @@ function Conversation({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Stays in sight while the turns scroll. */}
-          <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
+          {/* Stays in sight while the turns scroll. Never taller than the space under the title bar, or the
+              end of the scroll would push it up; on a short screen it scrolls inside instead. */}
+          <aside className="space-y-3 lg:sticky lg:top-8 lg:max-h-[calc(100dvh-13rem)] lg:self-start lg:overflow-y-auto">
             {latest?.answer && (
               <>
                 <QueryDetails database={database} engine={engine} query={latest.answer.query} steps={latest.steps.length} />
