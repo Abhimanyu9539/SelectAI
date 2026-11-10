@@ -228,7 +228,7 @@ function Turn({
 }) {
   return (
     <section className="space-y-3">
-      <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-primary px-5 py-3 whitespace-pre-wrap text-primary-foreground">
+      <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2 whitespace-pre-wrap text-primary-foreground">
         {turn.question}
       </p>
       <p className="flex items-center gap-2 text-sm font-medium">
@@ -237,11 +237,11 @@ function Turn({
         {turn.clarify && <span className="font-normal text-muted-foreground">needs one detail</span>}
         {turn.approval && <span className="font-normal text-muted-foreground">waiting for your go-ahead</span>}
       </p>
-      <div className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
+      <div className="space-y-4 rounded-xl border bg-card p-4">
         <StepChips steps={turn.steps} working={working} />
         {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
         {turn.approval && <GoAheadCard conversationId={conversationId} request={turn.approval} reconnect={reconnect} />}
-        {turn.answerText && <p className="text-[17px] leading-relaxed whitespace-pre-wrap">{turn.answerText}</p>}
+        {turn.answerText && <p className="leading-7 whitespace-pre-wrap">{turn.answerText}</p>}
         {turn.answer?.result_id && turn.answer.answer.chart && (
           <AnswerChart resultId={turn.answer.result_id} spec={turn.answer.answer.chart} />
         )}

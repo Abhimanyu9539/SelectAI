@@ -1,6 +1,6 @@
 "use client";
 
-import { Database, SendHorizontal } from "lucide-react";
+import { ArrowUp, Database, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -34,9 +34,9 @@ export function FollowUpBox({ database, disabled, pending, error, onSend }: Prop
           event.preventDefault();
           submit();
         }}
-        className="rounded-2xl border bg-card p-4 shadow-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
+        className="rounded-2xl border bg-card px-4 pt-3 pb-2 shadow-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
       >
-        <label htmlFor="follow-up" className="text-sm font-medium text-muted-foreground">
+        <label htmlFor="follow-up" className="sr-only">
           Ask a follow-up
         </label>
         <textarea
@@ -50,20 +50,27 @@ export function FollowUpBox({ database, disabled, pending, error, onSend }: Prop
               submit();
             }
           }}
-          rows={2}
+          // One line to start; grows with the text up to 12rem, then scrolls.
+          rows={1}
           maxLength={2000}
-          placeholder={disabled ? "You can ask a follow-up when Select AI has answered." : "e.g. Break that down by shift"}
-          className="mt-1 w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/70"
+          placeholder={disabled ? "You can ask a follow-up when Select AI has answered." : "Ask a follow-up…"}
+          className="field-sizing-content max-h-48 w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/70"
         />
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <span className="flex items-center gap-1.5 rounded-lg border bg-background px-3 py-1.5 font-mono text-sm">
-            <Database aria-hidden className="size-4 text-muted-foreground" />
-            {database}
+        <div className="mt-1 flex items-center gap-3">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <Database aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">
+              <span className="font-mono">{database}</span> · Read-only, up to 1,000 rows
+            </span>
           </span>
-          <span className="text-sm text-muted-foreground">Read-only, up to 1,000 rows</span>
-          <Button type="submit" disabled={blocked} className="ml-auto h-9 px-4">
-            {pending ? "Sending…" : "Send"}
-            <SendHorizontal aria-hidden data-icon="inline-end" />
+          <Button
+            type="submit"
+            size="icon"
+            disabled={blocked}
+            aria-label={pending ? "Sending" : "Send"}
+            className="ml-auto shrink-0 rounded-full"
+          >
+            {pending ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : <ArrowUp aria-hidden />}
           </Button>
         </div>
       </form>
