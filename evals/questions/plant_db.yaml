@@ -1,0 +1,53 @@
+connection_id: plant_db
+cases:
+  - id: plant-001
+    category: aggregation
+    question: "Show total downtime minutes by mill for the last 7 days."
+    reference_sql: |
+      SELECT m.name AS mill, SUM(d.duration_min) AS downtime_min
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.start_time >= DATE '{today}' - 7 AND d.start_time < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-002
+    category: time_series
+    question: "What was the total actual output in tonnes for each of the last 14 days?"
+    reference_sql: |
+      SELECT prod_date, SUM(actual_tonnes) AS actual_tonnes
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 14 AND prod_date < DATE '{today}'
+      GROUP BY prod_date
+  - id: plant-003
+    category: ranking
+    ordered: true
+    question: "What were the top 3 downtime reasons for Mill 3 in the last 7 days, by total minutes?"
+    reference_sql: |
+      SELECT d.reason, SUM(d.duration_min) AS minutes
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 3' AND d.start_time >= DATE '{today}' - 7 AND d.start_time < DATE '{today}'
+      GROUP BY d.reason ORDER BY minutes DESC LIMIT 3
+  - id: plant-004
+    category: ambiguity
+    question: "What is our scrap in the last 30 days?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coil scrap by weight"}
+    reference_sql: |
+      SELECT SUM(scrap_weight_t) AS scrap_tonnes FROM coil_scrap
+      WHERE scrap_date >= DATE '{today}' - 30 AND scrap_date < DATE '{today}'
+  - id: plant-005
+    category: large_scan
+    question: "How many coil events were recorded in the last 30 days?"
+    expect_pause: approval
+    pause_reply: {decision: run}
+    reference_sql: |
+      SELECT COUNT(*) AS events FROM coil_events
+      WHERE event_time >= DATE '{today}' - 30 AND event_time < DATE '{today}'
+  - id: plant-006
+    category: comparison
+    question: "Show actual versus planned tonnes by mill for yesterday."
+    reference_sql: |
+      SELECT m.name AS mill,
+        (SELECT SUM(dp.actual_tonnes) FROM daily_production dp
+          WHERE dp.mill_id = m.mill_id AND dp.prod_date = DATE '{today}' - 1) AS actual_tonnes,
+        (SELECT SUM(pp.planned_tonnes) FROM production_plan pp
+          WHERE pp.mill_id = m.mill_id AND pp.plan_date = DATE '{today}' - 1) AS planned_tonnes
+      FROM mills m

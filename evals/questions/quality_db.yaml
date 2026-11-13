@@ -1,0 +1,46 @@
+connection_id: quality_db
+cases:
+  - id: quality-001
+    category: aggregation
+    question: "How many coils were rejected at inspection in the last 30 days, by mill?"
+    reference_sql: |
+      SELECT mill_code, COUNT(*) AS rejected_coils FROM inspections
+      WHERE result = 'reject' AND inspection_date >= DATE '{today}' - 30 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code
+  - id: quality-002
+    category: joins
+    question: "Show the number of complaints by customer segment for the last 90 days."
+    reference_sql: |
+      SELECT c.segment, COUNT(*) AS complaints
+      FROM complaints k JOIN customers c ON c.customer_id = k.customer_id
+      WHERE k.complaint_date >= DATE '{today}' - 90 AND k.complaint_date < DATE '{today}'
+      GROUP BY c.segment
+  - id: quality-003
+    category: joins
+    question: "How many lab test results were out of spec in the last 30 days, by test type?"
+    reference_sql: |
+      SELECT t.test_type, COUNT(*) AS out_of_spec
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE NOT r.within_spec AND t.sample_date >= DATE '{today}' - 30 AND t.sample_date < DATE '{today}'
+      GROUP BY t.test_type
+  - id: quality-004
+    category: ambiguity
+    question: "How many rejects did we have last month?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coils rejected at inspection"}
+    reference_sql: |
+      SELECT COUNT(*) AS rejected_coils FROM inspections
+      WHERE result = 'reject'
+        AND inspection_date >= date_trunc('month', DATE '{today}') - INTERVAL '1 month'
+        AND inspection_date < date_trunc('month', DATE '{today}')
+  - id: quality-005
+    category: time_series
+    question: "Show the tonnes dispatched per day for the last 14 days."
+    reference_sql: |
+      SELECT dispatch_date, SUM(tonnes) AS tonnes FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 14 AND dispatch_date < DATE '{today}'
+      GROUP BY dispatch_date
+  - id: quality-006
+    category: no_data
+    grade: no_data
+    question: "How many complaints did the customer Zenith Moonworks make this year?"
