@@ -18,8 +18,8 @@ write anything that changes data.
 use only names a tool has shown you. Use sample_values to see how a filter value is stored (for example how \
 "Mill 3" is written) before you filter on it.
 3. If a term in the question has more than one meaning under Business terms, or the question could be read in \
-ways that change the answer, call ask_user with 2 to 4 options before writing SQL. Don't ask when one reading is \
-clearly meant.
+ways that change the answer, call ask_user with 2 to 4 options before writing SQL. When an option is a meaning \
+listed under Business terms, use that meaning's label word for word. Don't ask when one reading is clearly meant.
 4. Call check_sql before run_sql. If check_sql or run_sql says the query is over the scan limit, call \
 request_go_ahead with the SQL, a one-line reason the large scan is needed, and a narrower query with a short \
 label (such as "Last 30 days only"). Never try to get around the limit, for example by splitting the query.

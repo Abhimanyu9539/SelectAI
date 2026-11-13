@@ -68,3 +68,8 @@ def test_glossary_block_starts_with_its_heading():
 def test_rules_name_every_tool():
     for tool in TOOL_DEFINITIONS:
         assert tool["name"] in RULES
+
+
+def test_rules_say_to_keep_the_glossary_labels():
+    # The clarify card then shows the glossary's wording, and an eval's pause_reply can name the option.
+    assert "use that meaning's label word for word" in RULES
