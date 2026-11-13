@@ -189,6 +189,20 @@ npm run build      # production build, also type-checks
 - Every page except `/login` needs you to sign in as a user from step 5.
 - Stop the dev server with Ctrl+C.
 
+## 13. Run the evals
+
+```powershell
+python -m selectai.evals.run --connection all --references-only   # only the reference SQL; free
+python -m selectai.evals.run --connection all                     # asks the agent every question; COSTS MONEY (about $1-3)
+python -m selectai.evals.run --connection plant_db --only plant-001,plant-003
+```
+
+- The questions are in `evals/questions/<connection>.yaml` at the repo root. Check new cases with `--references-only` first: every `result` case should return at least 1 row.
+- Each run writes `evals/reports/<YYYYMMDD-HHMM>-<connection>.json` (ignored by git), prints a table, and exits with 1 when accuracy is under 80%.
+- Today defaults to the day after the small build's last day, read from `data/generated/small/build.json`; set it with `--today YYYY-MM-DD`. `--scan-limit` (default 100,000) is the eval user's scan limit, so the small `coil_events` table needs a go-ahead. `--limit N` runs only the first N cases of each file.
+- It runs as the admin `eval@local.test`, created on the first run. Its conversations stay in that user's history.
+- Needs the Docker services (step 2), the plant databases (step 3), the tables (step 4), the connections (step 6), the schemas (step 7) and the glossary (step 8). No worker: approved queries run in this process.
+
 ---
 
 When a new command is added to the backend, add it to this file in the step where it belongs.
