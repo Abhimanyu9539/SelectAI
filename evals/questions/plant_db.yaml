@@ -51,3 +51,900 @@ cases:
         (SELECT SUM(pp.planned_tonnes) FROM production_plan pp
           WHERE pp.mill_id = m.mill_id AND pp.plan_date = DATE '{today}' - 1) AS planned_tonnes
       FROM mills m
+
+  # --- aggregation ---
+  - id: plant-007
+    category: aggregation
+    question: "What was the total actual output in tonnes across the plant in the last 7 days?"
+    reference_sql: |
+      SELECT SUM(actual_tonnes) AS actual_tonnes
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 7 AND prod_date < DATE '{today}'
+  - id: plant-008
+    category: aggregation
+    question: "What is the total planned output in tonnes for each mill this month?"
+    reference_sql: |
+      SELECT m.name AS mill, SUM(p.planned_tonnes) AS planned_tonnes
+      FROM production_plan p JOIN mills m ON m.mill_id = p.mill_id
+      WHERE p.plan_date >= date_trunc('month', DATE '{today}') AND p.plan_date < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-009
+    category: aggregation
+    question: "How many downtime events did each mill have in the last 30 days?"
+    reference_sql: |
+      SELECT m.name AS mill, COUNT(*) AS downtime_events
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.start_time >= DATE '{today}' - 30 AND d.start_time < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-010
+    category: aggregation
+    question: "What was the total downtime across all mills in the last 7 days, in hours to 2 decimal places?"
+    reference_sql: |
+      SELECT ROUND(SUM(duration_min) / 60.0, 2) AS downtime_hours
+      FROM downtime_events
+      WHERE start_time >= DATE '{today}' - 7 AND start_time < DATE '{today}'
+  - id: plant-011
+    category: aggregation
+    question: "What was the average weight of the coils produced in the last 30 days, in tonnes rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT ROUND(AVG(weight_t), 2) AS avg_weight_t
+      FROM coils
+      WHERE prod_date >= DATE '{today}' - 30 AND prod_date < DATE '{today}'
+  - id: plant-012
+    category: aggregation
+    question: "How many coils are in stock right now, and what is their total weight in tonnes?"
+    reference_sql: |
+      SELECT COUNT(*) AS coils, SUM(weight_t) AS total_weight_t
+      FROM coils
+      WHERE status = 'in stock'
+  - id: plant-013
+    category: aggregation
+    question: "What was the total planned output in tonnes by shift letter for the last 7 days?"
+    reference_sql: |
+      SELECT s.shift_code, SUM(p.planned_tonnes) AS planned_tonnes
+      FROM production_plan p JOIN shifts s ON s.shift_id = p.shift_id
+      WHERE p.plan_date >= DATE '{today}' - 7 AND p.plan_date < DATE '{today}'
+      GROUP BY s.shift_code
+  - id: plant-014
+    category: aggregation
+    question: "What were the average run hours per shift for each mill in the last 30 days, rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT m.name AS mill, ROUND(AVG(d.run_hours), 2) AS avg_run_hours
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-015
+    category: aggregation
+    question: "How many slab rejections were there for each reason in the last 90 days?"
+    reference_sql: |
+      SELECT reason, COUNT(*) AS rejections
+      FROM slab_rejections
+      WHERE reject_date >= DATE '{today}' - 90 AND reject_date < DATE '{today}'
+      GROUP BY reason
+  - id: plant-016
+    category: aggregation
+    question: "What was the total weight of coil scrap in tonnes for each scrap reason in the last 90 days?"
+    reference_sql: |
+      SELECT reason, SUM(scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap
+      WHERE scrap_date >= DATE '{today}' - 90 AND scrap_date < DATE '{today}'
+      GROUP BY reason
+  - id: plant-017
+    category: aggregation
+    question: "How many coils are there in each status?"
+    reference_sql: |
+      SELECT status, COUNT(*) AS coils
+      FROM coils
+      GROUP BY status
+  - id: plant-018
+    category: aggregation
+    question: "What is the combined rated capacity of all the mills, in tonnes per day?"
+    reference_sql: |
+      SELECT SUM(capacity_tpd) AS capacity_tpd
+      FROM mills
+  - id: plant-019
+    category: aggregation
+    question: "What was the total actual output in tonnes for each steel grade in the last 30 days?"
+    reference_sql: |
+      SELECT g.grade_code, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN steel_grades g ON g.grade_id = d.grade_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY g.grade_code
+  - id: plant-020
+    category: aggregation
+    question: "What was the average length of a downtime event in minutes for each reason over the last 90 days, rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT reason, ROUND(AVG(duration_min), 2) AS avg_minutes
+      FROM downtime_events
+      WHERE start_time >= DATE '{today}' - 90 AND start_time < DATE '{today}'
+      GROUP BY reason
+  - id: plant-021
+    category: aggregation
+    question: "Which mills rejected slabs in the last 30 days, and how many slabs each?"
+    reference_sql: |
+      SELECT m.name AS mill, COUNT(*) AS rejected_slabs
+      FROM slab_rejections r JOIN mills m ON m.mill_id = r.mill_id
+      WHERE r.reject_date >= DATE '{today}' - 30 AND r.reject_date < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-022
+    category: aggregation
+    question: "What was the average strip thickness in mm for each steel grade family, for coils produced in the last 30 days, rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT g.family, ROUND(AVG(c.thickness_mm), 2) AS avg_thickness_mm
+      FROM coils c JOIN steel_grades g ON g.grade_id = c.grade_id
+      WHERE c.prod_date >= DATE '{today}' - 30 AND c.prod_date < DATE '{today}'
+      GROUP BY g.family
+  - id: plant-023
+    category: aggregation
+    question: "What was the average coil width in mm for each mill over the last 30 days, rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT m.name AS mill, ROUND(AVG(c.width_mm), 2) AS avg_width_mm
+      FROM coils c JOIN mills m ON m.mill_id = c.mill_id
+      WHERE c.prod_date >= DATE '{today}' - 30 AND c.prod_date < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-024
+    category: aggregation
+    question: "What was the total actual output in tonnes by shift letter in the last 7 days?"
+    reference_sql: |
+      SELECT s.shift_code, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE d.prod_date >= DATE '{today}' - 7 AND d.prod_date < DATE '{today}'
+      GROUP BY s.shift_code
+  - id: plant-025
+    category: aggregation
+    question: "What was the total weight in tonnes of the slabs rejected in the last 30 days?"
+    reference_sql: |
+      SELECT SUM(slab_weight_t) AS rejected_slab_tonnes
+      FROM slab_rejections
+      WHERE reject_date >= DATE '{today}' - 30 AND reject_date < DATE '{today}'
+
+  # --- time_series ---
+  - id: plant-026
+    category: time_series
+    question: "Show Mill 3's actual output in tonnes per day for the last 14 days."
+    reference_sql: |
+      SELECT d.prod_date, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 3' AND d.prod_date >= DATE '{today}' - 14 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date
+  - id: plant-027
+    category: time_series
+    question: "Show the total downtime minutes per day across all mills for the last 10 days."
+    reference_sql: |
+      SELECT CAST(start_time AS date) AS day, SUM(duration_min) AS downtime_min
+      FROM downtime_events
+      WHERE start_time >= DATE '{today}' - 10 AND start_time < DATE '{today}'
+      GROUP BY CAST(start_time AS date)
+  - id: plant-028
+    category: time_series
+    question: "Show the planned tonnes per day for the last 7 days."
+    reference_sql: |
+      SELECT plan_date, SUM(planned_tonnes) AS planned_tonnes
+      FROM production_plan
+      WHERE plan_date >= DATE '{today}' - 7 AND plan_date < DATE '{today}'
+      GROUP BY plan_date
+  - id: plant-029
+    category: time_series
+    question: "Show the average run hours per shift for each day of the last 7 days, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT prod_date, ROUND(AVG(run_hours), 2) AS avg_run_hours
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 7 AND prod_date < DATE '{today}'
+      GROUP BY prod_date
+  - id: plant-030
+    category: time_series
+    question: "Show the plant's total actual output per day for the last 30 days."
+    reference_sql: |
+      SELECT prod_date, SUM(actual_tonnes) AS actual_tonnes
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 30 AND prod_date < DATE '{today}'
+      GROUP BY prod_date
+  - id: plant-031
+    category: time_series
+    question: "Show each mill's actual output per day for the last 3 days."
+    reference_sql: |
+      SELECT d.prod_date, m.name AS mill, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.prod_date >= DATE '{today}' - 3 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date, m.name
+  - id: plant-032
+    category: time_series
+    question: "Show the average coil weight in tonnes per production day for the last 7 days, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT prod_date, ROUND(AVG(weight_t), 2) AS avg_weight_t
+      FROM coils
+      WHERE prod_date >= DATE '{today}' - 7 AND prod_date < DATE '{today}'
+      GROUP BY prod_date
+  - id: plant-033
+    category: time_series
+    question: "Show the total run hours per day across all mills for the last 14 days."
+    reference_sql: |
+      SELECT prod_date, SUM(run_hours) AS run_hours
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 14 AND prod_date < DATE '{today}'
+      GROUP BY prod_date
+  - id: plant-034
+    category: time_series
+    question: "Show the daily actual output of the hot strip mills together for the last 7 days."
+    reference_sql: |
+      SELECT d.prod_date, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.mill_type = 'hot strip' AND d.prod_date >= DATE '{today}' - 7 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date
+  - id: plant-035
+    category: time_series
+    question: "Show the running total of the plant's actual output, day by day, for the last 14 days."
+    reference_sql: |
+      SELECT prod_date, SUM(SUM(actual_tonnes)) OVER (ORDER BY prod_date) AS running_total_tonnes
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 14 AND prod_date < DATE '{today}'
+      GROUP BY prod_date
+  - id: plant-036
+    category: time_series
+    question: "Show the average strip thickness in mm per production day at Mill 4 for the last 7 days, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT c.prod_date, ROUND(AVG(c.thickness_mm), 2) AS avg_thickness_mm
+      FROM coils c JOIN mills m ON m.mill_id = c.mill_id
+      WHERE m.name = 'Mill 4' AND c.prod_date >= DATE '{today}' - 7 AND c.prod_date < DATE '{today}'
+      GROUP BY c.prod_date
+  - id: plant-037
+    category: time_series
+    question: "Show the total planned tonnes per day for this month so far."
+    reference_sql: |
+      SELECT plan_date, SUM(planned_tonnes) AS planned_tonnes
+      FROM production_plan
+      WHERE plan_date >= date_trunc('month', DATE '{today}') AND plan_date < DATE '{today}'
+      GROUP BY plan_date
+  - id: plant-038
+    category: time_series
+    question: "Show Mill 1's total run hours per day for the last 10 days."
+    reference_sql: |
+      SELECT d.prod_date, SUM(d.run_hours) AS run_hours
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 1' AND d.prod_date >= DATE '{today}' - 10 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date
+  - id: plant-039
+    category: time_series
+    question: "Show shift C's total actual output across all mills per day for the last 7 days."
+    reference_sql: |
+      SELECT d.prod_date, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE s.shift_code = 'C' AND d.prod_date >= DATE '{today}' - 7 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date
+
+  # --- ranking (no ties in the top N) ---
+  - id: plant-040
+    category: ranking
+    ordered: true
+    question: "What were the top 5 steel grades by actual tonnes produced in the last 30 days?"
+    reference_sql: |
+      SELECT g.grade_code, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN steel_grades g ON g.grade_id = d.grade_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY g.grade_code ORDER BY actual_tonnes DESC LIMIT 5
+  - id: plant-041
+    category: ranking
+    ordered: true
+    question: "What were the top 3 downtime reasons by total minutes across all mills in the last 30 days?"
+    reference_sql: |
+      SELECT reason, SUM(duration_min) AS minutes
+      FROM downtime_events
+      WHERE start_time >= DATE '{today}' - 30 AND start_time < DATE '{today}'
+      GROUP BY reason ORDER BY minutes DESC LIMIT 3
+  - id: plant-042
+    category: ranking
+    ordered: true
+    question: "Rank the mills by total downtime minutes in the last 7 days, most first."
+    reference_sql: |
+      SELECT m.name AS mill, SUM(d.duration_min) AS minutes
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.start_time >= DATE '{today}' - 7 AND d.start_time < DATE '{today}'
+      GROUP BY m.name ORDER BY minutes DESC
+  - id: plant-043
+    category: ranking
+    ordered: true
+    question: "What were the top 3 coil scrap reasons by weight scrapped in the last 90 days?"
+    reference_sql: |
+      SELECT reason, SUM(scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap
+      WHERE scrap_date >= DATE '{today}' - 90 AND scrap_date < DATE '{today}'
+      GROUP BY reason ORDER BY scrap_tonnes DESC LIMIT 3
+  - id: plant-044
+    category: ranking
+    ordered: true
+    question: "List the 5 heaviest coils produced yesterday, with their coil numbers and weights."
+    reference_sql: |
+      SELECT coil_number, weight_t
+      FROM coils
+      WHERE prod_date = DATE '{today}' - 1
+      ORDER BY weight_t DESC LIMIT 5
+  - id: plant-045
+    category: ranking
+    ordered: true
+    question: "Which 3 days in the last 30 days had the lowest total actual output, lowest first?"
+    reference_sql: |
+      SELECT prod_date, SUM(actual_tonnes) AS actual_tonnes
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 30 AND prod_date < DATE '{today}'
+      GROUP BY prod_date ORDER BY actual_tonnes ASC LIMIT 3
+  - id: plant-046
+    category: ranking
+    ordered: true
+    question: "Rank the mills by actual output as a percentage of plan over the last 30 days, highest first, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT m.name AS mill, ROUND(100.0 * SUM(d.actual_tonnes) / SUM(p.planned_tonnes), 2) AS pct_of_plan
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY m.name ORDER BY pct_of_plan DESC
+  - id: plant-047
+    category: ranking
+    ordered: true
+    question: "What were the 4 longest downtime events in the last 30 days? Show the mill, the reason and the minutes."
+    reference_sql: |
+      SELECT m.name AS mill, d.reason, d.duration_min
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.start_time >= DATE '{today}' - 30 AND d.start_time < DATE '{today}'
+      ORDER BY d.duration_min DESC LIMIT 4
+  - id: plant-048
+    category: ranking
+    ordered: true
+    question: "Rank shifts A, B and C by total actual output in the last 30 days, highest first, showing each shift letter."
+    reference_sql: |
+      SELECT s.shift_code, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY s.shift_code ORDER BY actual_tonnes DESC
+  - id: plant-049
+    category: ranking
+    ordered: true
+    question: "Which 3 mills had the highest average run hours per shift in the last 30 days? Round the averages to 2 decimal places."
+    reference_sql: |
+      SELECT m.name AS mill, ROUND(AVG(d.run_hours), 2) AS avg_run_hours
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY m.name ORDER BY avg_run_hours DESC LIMIT 3
+  - id: plant-050
+    category: ranking
+    ordered: true
+    question: "What were Mill 3's 3 lowest-output days in the last 14 days, lowest first?"
+    reference_sql: |
+      SELECT d.prod_date, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 3' AND d.prod_date >= DATE '{today}' - 14 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date ORDER BY actual_tonnes ASC LIMIT 3
+  - id: plant-051
+    category: ranking
+    ordered: true
+    question: "Rank the mills by the total weight of coils scrapped in the last 30 days, highest first."
+    reference_sql: |
+      SELECT m.name AS mill, SUM(s.scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap s JOIN mills m ON m.mill_id = s.mill_id
+      WHERE s.scrap_date >= DATE '{today}' - 30 AND s.scrap_date < DATE '{today}'
+      GROUP BY m.name ORDER BY scrap_tonnes DESC
+  - id: plant-052
+    category: ranking
+    ordered: true
+    question: "Which 3 steel grades had the most tonnes of slabs rejected in the last 90 days?"
+    reference_sql: |
+      SELECT g.grade_code, SUM(r.slab_weight_t) AS rejected_tonnes
+      FROM slab_rejections r JOIN steel_grades g ON g.grade_id = r.grade_id
+      WHERE r.reject_date >= DATE '{today}' - 90 AND r.reject_date < DATE '{today}'
+      GROUP BY g.grade_code ORDER BY rejected_tonnes DESC LIMIT 3
+  - id: plant-053
+    category: ranking
+    ordered: true
+    question: "On which 5 days did a single mill lose the most minutes to downtime in the last 30 days? Show the mill, the day and the minutes."
+    reference_sql: |
+      SELECT m.name AS mill, CAST(d.start_time AS date) AS day, SUM(d.duration_min) AS minutes
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.start_time >= DATE '{today}' - 30 AND d.start_time < DATE '{today}'
+      GROUP BY m.name, CAST(d.start_time AS date) ORDER BY minutes DESC LIMIT 5
+
+  # --- comparison ---
+  - id: plant-054
+    category: comparison
+    question: "Show actual versus planned tonnes by mill for the last 7 days."
+    reference_sql: |
+      SELECT m.name AS mill,
+        (SELECT SUM(dp.actual_tonnes) FROM daily_production dp
+          WHERE dp.mill_id = m.mill_id AND dp.prod_date >= DATE '{today}' - 7 AND dp.prod_date < DATE '{today}') AS actual_tonnes,
+        (SELECT SUM(pp.planned_tonnes) FROM production_plan pp
+          WHERE pp.mill_id = m.mill_id AND pp.plan_date >= DATE '{today}' - 7 AND pp.plan_date < DATE '{today}') AS planned_tonnes
+      FROM mills m
+  - id: plant-055
+    category: comparison
+    question: "Show actual versus planned tonnes per day for the last 7 days."
+    reference_sql: |
+      SELECT d.prod_date, SUM(d.actual_tonnes) AS actual_tonnes, SUM(p.planned_tonnes) AS planned_tonnes
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      WHERE d.prod_date >= DATE '{today}' - 7 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date
+  - id: plant-056
+    category: comparison
+    question: "What was the plant's total actual output as a percentage of plan over the last 30 days, rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT ROUND(100.0
+        * (SELECT SUM(actual_tonnes) FROM daily_production WHERE prod_date >= DATE '{today}' - 30 AND prod_date < DATE '{today}')
+        / (SELECT SUM(planned_tonnes) FROM production_plan WHERE plan_date >= DATE '{today}' - 30 AND plan_date < DATE '{today}'),
+        2) AS pct_of_plan
+  - id: plant-057
+    category: comparison
+    question: "For each mill, show yesterday's actual output as a percentage of plan, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT m.name AS mill, ROUND(100.0 * SUM(d.actual_tonnes) / SUM(p.planned_tonnes), 2) AS pct_of_plan
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.prod_date = DATE '{today}' - 1
+      GROUP BY m.name
+  - id: plant-058
+    category: comparison
+    question: "Show each mill's downtime minutes in the last 7 days and in the 7 days before that, side by side."
+    reference_sql: |
+      SELECT m.name AS mill,
+        SUM(CASE WHEN d.start_time >= DATE '{today}' - 7 THEN d.duration_min ELSE 0 END) AS last_7_days_min,
+        SUM(CASE WHEN d.start_time < DATE '{today}' - 7 THEN d.duration_min ELSE 0 END) AS previous_7_days_min
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.start_time >= DATE '{today}' - 14 AND d.start_time < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-059
+    category: comparison
+    question: "How did the plant's total actual output in the last 7 days compare with the 7 days before? Show both totals and the change (last 7 days minus the 7 days before)."
+    reference_sql: |
+      SELECT
+        SUM(CASE WHEN prod_date >= DATE '{today}' - 7 THEN actual_tonnes ELSE 0 END) AS last_7_days_tonnes,
+        SUM(CASE WHEN prod_date < DATE '{today}' - 7 THEN actual_tonnes ELSE 0 END) AS previous_7_days_tonnes,
+        SUM(CASE WHEN prod_date >= DATE '{today}' - 7 THEN actual_tonnes ELSE -actual_tonnes END) AS change_tonnes
+      FROM daily_production
+      WHERE prod_date >= DATE '{today}' - 14 AND prod_date < DATE '{today}'
+  - id: plant-060
+    category: comparison
+    question: "Show planned versus actual tonnes by shift letter for the last 30 days."
+    reference_sql: |
+      SELECT s.shift_code, SUM(p.planned_tonnes) AS planned_tonnes, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY s.shift_code
+  - id: plant-061
+    category: comparison
+    question: "Show actual versus planned tonnes by steel grade for the last 30 days."
+    reference_sql: |
+      SELECT g.grade_code, SUM(d.actual_tonnes) AS actual_tonnes, SUM(p.planned_tonnes) AS planned_tonnes
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      JOIN steel_grades g ON g.grade_id = d.grade_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY g.grade_code
+  - id: plant-062
+    category: comparison
+    question: "On which days in the last 14 days did the plant produce less than planned, and what was the shortfall in tonnes (planned minus actual)?"
+    reference_sql: |
+      SELECT d.prod_date, SUM(p.planned_tonnes) - SUM(d.actual_tonnes) AS shortfall_tonnes
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      WHERE d.prod_date >= DATE '{today}' - 14 AND d.prod_date < DATE '{today}'
+      GROUP BY d.prod_date
+      HAVING SUM(d.actual_tonnes) < SUM(p.planned_tonnes)
+  - id: plant-063
+    category: comparison
+    question: "Show the number of coils each mill scrapped last month and this month so far, side by side."
+    reference_sql: |
+      SELECT m.name AS mill,
+        SUM(CASE WHEN s.scrap_date < date_trunc('month', DATE '{today}') THEN 1 ELSE 0 END) AS last_month_coils,
+        SUM(CASE WHEN s.scrap_date >= date_trunc('month', DATE '{today}') THEN 1 ELSE 0 END) AS this_month_coils
+      FROM coil_scrap s JOIN mills m ON m.mill_id = s.mill_id
+      WHERE s.scrap_date >= date_trunc('month', DATE '{today}') - INTERVAL '1 month' AND s.scrap_date < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-064
+    category: comparison
+    question: "Show each mill's average run hours per shift in the last 7 days and in the 7 days before that, side by side, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT m.name AS mill,
+        ROUND(AVG(CASE WHEN d.prod_date >= DATE '{today}' - 7 THEN d.run_hours END), 2) AS last_7_days_avg,
+        ROUND(AVG(CASE WHEN d.prod_date < DATE '{today}' - 7 THEN d.run_hours END), 2) AS previous_7_days_avg
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.prod_date >= DATE '{today}' - 14 AND d.prod_date < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-065
+    category: comparison
+    question: "For each mill, show its unplanned and planned downtime minutes over the last 30 days, side by side."
+    reference_sql: |
+      SELECT m.name AS mill,
+        SUM(CASE WHEN NOT d.is_planned THEN d.duration_min ELSE 0 END) AS unplanned_min,
+        SUM(CASE WHEN d.is_planned THEN d.duration_min ELSE 0 END) AS planned_min
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.start_time >= DATE '{today}' - 30 AND d.start_time < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-066
+    category: comparison
+    question: "How did Mill 3's output yesterday compare with its plan? Show actual, planned and the difference (actual minus planned)."
+    reference_sql: |
+      SELECT SUM(d.actual_tonnes) AS actual_tonnes, SUM(p.planned_tonnes) AS planned_tonnes,
+        SUM(d.actual_tonnes) - SUM(p.planned_tonnes) AS difference_tonnes
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 3' AND d.prod_date = DATE '{today}' - 1
+  - id: plant-067
+    category: comparison
+    question: "Show the plant's actual output for each of the last 7 days next to its output on the same weekday a week earlier."
+    reference_sql: |
+      WITH daily AS (
+        SELECT prod_date, SUM(actual_tonnes) AS tonnes FROM daily_production GROUP BY prod_date
+      )
+      SELECT a.prod_date, a.tonnes AS actual_tonnes, b.tonnes AS week_earlier_tonnes
+      FROM daily a JOIN daily b ON b.prod_date = a.prod_date - 7
+      WHERE a.prod_date >= DATE '{today}' - 7 AND a.prod_date < DATE '{today}'
+
+  # --- joins (3+ tables) ---
+  - id: plant-068
+    category: joins
+    question: "Show the actual tonnes produced by mill and steel grade family for the last 7 days."
+    reference_sql: |
+      SELECT m.name AS mill, g.family, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d
+      JOIN mills m ON m.mill_id = d.mill_id
+      JOIN steel_grades g ON g.grade_id = d.grade_id
+      WHERE d.prod_date >= DATE '{today}' - 7 AND d.prod_date < DATE '{today}'
+      GROUP BY m.name, g.family
+  - id: plant-069
+    category: joins
+    question: "Show the total weight of coils scrapped by steel grade family in the last 90 days."
+    reference_sql: |
+      SELECT g.family, SUM(s.scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap s
+      JOIN coils c ON c.coil_id = s.coil_id
+      JOIN steel_grades g ON g.grade_id = c.grade_id
+      WHERE s.scrap_date >= DATE '{today}' - 90 AND s.scrap_date < DATE '{today}'
+      GROUP BY g.family
+  - id: plant-070
+    category: joins
+    question: "Show the downtime minutes by mill and shift letter for the last 7 days."
+    reference_sql: |
+      SELECT m.name AS mill, s.shift_code, SUM(d.duration_min) AS downtime_min
+      FROM downtime_events d
+      JOIN mills m ON m.mill_id = d.mill_id
+      JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE d.start_time >= DATE '{today}' - 7 AND d.start_time < DATE '{today}'
+      GROUP BY m.name, s.shift_code
+  - id: plant-071
+    category: joins
+    question: "How many slabs were rejected by mill and steel grade family in the last 30 days?"
+    reference_sql: |
+      SELECT m.name AS mill, g.family, COUNT(*) AS rejected_slabs
+      FROM slab_rejections r
+      JOIN mills m ON m.mill_id = r.mill_id
+      JOIN steel_grades g ON g.grade_id = r.grade_id
+      WHERE r.reject_date >= DATE '{today}' - 30 AND r.reject_date < DATE '{today}'
+      GROUP BY m.name, g.family
+  - id: plant-072
+    category: joins
+    question: "Show the actual tonnes produced by mill type and shift letter for the last 30 days."
+    reference_sql: |
+      SELECT m.mill_type, s.shift_code, SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d
+      JOIN mills m ON m.mill_id = d.mill_id
+      JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE d.prod_date >= DATE '{today}' - 30 AND d.prod_date < DATE '{today}'
+      GROUP BY m.mill_type, s.shift_code
+  - id: plant-073
+    category: joins
+    question: "Show the average coil weight in tonnes by mill and steel grade family for coils produced in the last 30 days, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT m.name AS mill, g.family, ROUND(AVG(c.weight_t), 2) AS avg_weight_t
+      FROM coils c
+      JOIN mills m ON m.mill_id = c.mill_id
+      JOIN steel_grades g ON g.grade_id = c.grade_id
+      WHERE c.prod_date >= DATE '{today}' - 30 AND c.prod_date < DATE '{today}'
+      GROUP BY m.name, g.family
+  - id: plant-074
+    category: joins
+    question: "Show the weight of coils scrapped in the last 30 days by mill and steel grade."
+    reference_sql: |
+      SELECT m.name AS mill, g.grade_code, SUM(s.scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap s
+      JOIN mills m ON m.mill_id = s.mill_id
+      JOIN coils c ON c.coil_id = s.coil_id
+      JOIN steel_grades g ON g.grade_id = c.grade_id
+      WHERE s.scrap_date >= DATE '{today}' - 30 AND s.scrap_date < DATE '{today}'
+      GROUP BY m.name, g.grade_code
+  - id: plant-075
+    category: joins
+    question: "Show the planned tonnes of line pipe grades by mill and shift letter for the last 30 days."
+    reference_sql: |
+      SELECT m.name AS mill, s.shift_code, SUM(p.planned_tonnes) AS planned_tonnes
+      FROM production_plan p
+      JOIN mills m ON m.mill_id = p.mill_id
+      JOIN shifts s ON s.shift_id = p.shift_id
+      JOIN steel_grades g ON g.grade_id = p.grade_id
+      WHERE g.family = 'line pipe' AND p.plan_date >= DATE '{today}' - 30 AND p.plan_date < DATE '{today}'
+      GROUP BY m.name, s.shift_code
+  - id: plant-076
+    category: joins
+    question: "Show the total weight of the coils in stock by mill and steel grade family."
+    reference_sql: |
+      SELECT m.name AS mill, g.family, SUM(c.weight_t) AS weight_t
+      FROM coils c
+      JOIN mills m ON m.mill_id = c.mill_id
+      JOIN steel_grades g ON g.grade_id = c.grade_id
+      WHERE c.status = 'in stock'
+      GROUP BY m.name, g.family
+  - id: plant-077
+    category: joins
+    question: "Show yesterday's run hours by mill and shift letter."
+    reference_sql: |
+      SELECT m.name AS mill, s.shift_code, SUM(d.run_hours) AS run_hours
+      FROM daily_production d
+      JOIN mills m ON m.mill_id = d.mill_id
+      JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE d.prod_date = DATE '{today}' - 1
+      GROUP BY m.name, s.shift_code
+
+  # --- filters ---
+  - id: plant-078
+    category: filters
+    question: "What is the total weight of the S355J2 coils currently in stock?"
+    reference_sql: |
+      SELECT SUM(c.weight_t) AS weight_t
+      FROM coils c JOIN steel_grades g ON g.grade_id = c.grade_id
+      WHERE g.grade_code = 'S355J2' AND c.status = 'in stock'
+  - id: plant-079
+    category: filters
+    question: "How many minutes of downtime did Mill 3 lose to roll changes in the last 30 days?"
+    reference_sql: |
+      SELECT SUM(d.duration_min) AS minutes
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 3' AND d.reason = 'roll change'
+        AND d.start_time >= DATE '{today}' - 30 AND d.start_time < DATE '{today}'
+  - id: plant-080
+    category: filters
+    question: "How many minutes of unplanned downtime did Mill 2 have in the last 7 days?"
+    reference_sql: |
+      SELECT SUM(d.duration_min) AS minutes
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 2' AND NOT d.is_planned
+        AND d.start_time >= DATE '{today}' - 7 AND d.start_time < DATE '{today}'
+  - id: plant-081
+    category: filters
+    question: "What was the total actual output of the cold rolling mill in the last 7 days?"
+    reference_sql: |
+      SELECT SUM(d.actual_tonnes) AS actual_tonnes
+      FROM daily_production d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.mill_type = 'cold rolling' AND d.prod_date >= DATE '{today}' - 7 AND d.prod_date < DATE '{today}'
+  - id: plant-082
+    category: filters
+    question: "How many of the coils rolled on shift C in the last 30 days have been scrapped?"
+    reference_sql: |
+      SELECT COUNT(*) AS scrapped_coils
+      FROM coils c JOIN shifts s ON s.shift_id = c.shift_id
+      WHERE s.shift_code = 'C' AND c.status = 'scrapped'
+        AND c.prod_date >= DATE '{today}' - 30 AND c.prod_date < DATE '{today}'
+  - id: plant-083
+    category: filters
+    question: "What is the total weight of the line pipe coils that are in stock?"
+    reference_sql: |
+      SELECT SUM(c.weight_t) AS weight_t
+      FROM coils c JOIN steel_grades g ON g.grade_id = c.grade_id
+      WHERE g.family = 'line pipe' AND c.status = 'in stock'
+  - id: plant-084
+    category: filters
+    question: "How many electrical faults did the hot strip mills have in the last 30 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS electrical_faults
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.mill_type = 'hot strip' AND d.reason = 'electrical fault'
+        AND d.start_time >= DATE '{today}' - 30 AND d.start_time < DATE '{today}'
+  - id: plant-085
+    category: filters
+    question: "How many slabs meant for grade DC04 were rejected for corner cracks in the last 90 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS rejected_slabs
+      FROM slab_rejections r JOIN steel_grades g ON g.grade_id = r.grade_id
+      WHERE g.grade_code = 'DC04' AND r.reason = 'corner cracks'
+        AND r.reject_date >= DATE '{today}' - 90 AND r.reject_date < DATE '{today}'
+  - id: plant-086
+    category: filters
+    question: "What was the total planned output of grade API5L-X65 at Mill 1 over the last 30 days?"
+    reference_sql: |
+      SELECT SUM(p.planned_tonnes) AS planned_tonnes
+      FROM production_plan p
+      JOIN mills m ON m.mill_id = p.mill_id
+      JOIN steel_grades g ON g.grade_id = p.grade_id
+      WHERE m.name = 'Mill 1' AND g.grade_code = 'API5L-X65'
+        AND p.plan_date >= DATE '{today}' - 30 AND p.plan_date < DATE '{today}'
+  - id: plant-087
+    category: filters
+    question: "How many coils thinner than 1 mm did Mill 4 produce in the last 30 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS coils
+      FROM coils c JOIN mills m ON m.mill_id = c.mill_id
+      WHERE m.name = 'Mill 4' AND c.thickness_mm < 1
+        AND c.prod_date >= DATE '{today}' - 30 AND c.prod_date < DATE '{today}'
+
+  # --- ambiguity (clarify) ---
+  - id: plant-088
+    category: ambiguity
+    question: "What was our scrap by mill in the last 30 days?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coil scrap by weight"}
+    reference_sql: |
+      SELECT m.name AS mill, SUM(s.scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap s JOIN mills m ON m.mill_id = s.mill_id
+      WHERE s.scrap_date >= DATE '{today}' - 30 AND s.scrap_date < DATE '{today}'
+      GROUP BY m.name
+  - id: plant-089
+    category: ambiguity
+    question: "What was Mill 2's scrap this month?"
+    expect_pause: clarify
+    pause_reply: {choice: "Rejected slabs by count"}
+    reference_sql: |
+      SELECT COUNT(*) AS rejected_slabs
+      FROM slab_rejections r JOIN mills m ON m.mill_id = r.mill_id
+      WHERE m.name = 'Mill 2' AND r.reject_date >= date_trunc('month', DATE '{today}') AND r.reject_date < DATE '{today}'
+  - id: plant-090
+    category: ambiguity
+    ordered: true
+    question: "Which 3 reasons caused the most scrap in the last 90 days?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coil scrap by weight"}
+    reference_sql: |
+      SELECT reason, SUM(scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap
+      WHERE scrap_date >= DATE '{today}' - 90 AND scrap_date < DATE '{today}'
+      GROUP BY reason ORDER BY scrap_tonnes DESC LIMIT 3
+  - id: plant-091
+    category: ambiguity
+    question: "Show our scrap by steel grade for the last 30 days."
+    expect_pause: clarify
+    pause_reply: {choice: "Rejected slabs by count"}
+    reference_sql: |
+      SELECT g.grade_code, COUNT(*) AS rejected_slabs
+      FROM slab_rejections r JOIN steel_grades g ON g.grade_id = r.grade_id
+      WHERE r.reject_date >= DATE '{today}' - 30 AND r.reject_date < DATE '{today}'
+      GROUP BY g.grade_code
+  - id: plant-092
+    category: ambiguity
+    question: "What was our scrap yesterday?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coil scrap by weight"}
+    reference_sql: |
+      SELECT SUM(scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap
+      WHERE scrap_date = DATE '{today}' - 1
+  - id: plant-093
+    category: ambiguity
+    question: "Show scrap by mill for last month."
+    expect_pause: clarify
+    pause_reply: {choice: "Coil scrap by weight"}
+    reference_sql: |
+      SELECT m.name AS mill, SUM(s.scrap_weight_t) AS scrap_tonnes
+      FROM coil_scrap s JOIN mills m ON m.mill_id = s.mill_id
+      WHERE s.scrap_date >= date_trunc('month', DATE '{today}') - INTERVAL '1 month'
+        AND s.scrap_date < date_trunc('month', DATE '{today}')
+      GROUP BY m.name
+  - id: plant-094
+    category: ambiguity
+    question: "What was our total scrap in the last 7 days?"
+    expect_pause: clarify
+    pause_reply: {choice: "Rejected slabs by count"}
+    reference_sql: |
+      SELECT COUNT(*) AS rejected_slabs
+      FROM slab_rejections
+      WHERE reject_date >= DATE '{today}' - 7 AND reject_date < DATE '{today}'
+  - id: plant-095
+    category: ambiguity
+    ordered: true
+    question: "Which mill performed best in the last 7 days?"
+    expect_pause: clarify
+    pause_reply: {typed_reply: "Best means the highest actual output as a percentage of plan. Rank all four mills, best first, with the percentage rounded to 2 decimal places."}
+    reference_sql: |
+      SELECT m.name AS mill, ROUND(100.0 * SUM(d.actual_tonnes) / SUM(p.planned_tonnes), 2) AS pct_of_plan
+      FROM daily_production d
+      JOIN production_plan p ON p.plan_date = d.prod_date AND p.mill_id = d.mill_id AND p.shift_id = d.shift_id
+      JOIN mills m ON m.mill_id = d.mill_id
+      WHERE d.prod_date >= DATE '{today}' - 7 AND d.prod_date < DATE '{today}'
+      GROUP BY m.name ORDER BY pct_of_plan DESC
+  - id: plant-096
+    category: ambiguity
+    ordered: true
+    question: "Which shift is the worst?"
+    expect_pause: clarify
+    pause_reply: {typed_reply: "Worst means the most downtime minutes in the last 30 days. Show each shift letter with its minutes, worst first."}
+    reference_sql: |
+      SELECT s.shift_code, SUM(d.duration_min) AS downtime_min
+      FROM downtime_events d JOIN shifts s ON s.shift_id = d.shift_id
+      WHERE d.start_time >= DATE '{today}' - 30 AND d.start_time < DATE '{today}'
+      GROUP BY s.shift_code ORDER BY downtime_min DESC
+
+  # --- no_data (the reference SQL shows there is none) ---
+  - id: plant-097
+    category: no_data
+    grade: no_data
+    question: "Show the planned tonnes by mill for the next 7 days."
+    reference_sql: |
+      SELECT m.name AS mill, SUM(p.planned_tonnes) AS planned_tonnes
+      FROM production_plan p JOIN mills m ON m.mill_id = p.mill_id
+      WHERE p.plan_date >= DATE '{today}' AND p.plan_date < DATE '{today}' + 7
+      GROUP BY m.name
+  - id: plant-098
+    category: no_data
+    grade: no_data
+    question: "How many tonnes has the plant produced today?"
+    reference_sql: |
+      SELECT SUM(actual_tonnes) AS actual_tonnes
+      FROM daily_production
+      WHERE prod_date = DATE '{today}'
+  - id: plant-099
+    category: no_data
+    grade: no_data
+    question: "How many coils heavier than 100 tonnes were produced in the last 30 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS coils
+      FROM coils
+      WHERE weight_t > 100 AND prod_date >= DATE '{today}' - 30 AND prod_date < DATE '{today}'
+  - id: plant-100
+    category: no_data
+    grade: no_data
+    question: "How many downtime events in the last 30 days lasted longer than 12 hours?"
+    reference_sql: |
+      SELECT COUNT(*) AS downtime_events
+      FROM downtime_events
+      WHERE duration_min > 720 AND start_time >= DATE '{today}' - 30 AND start_time < DATE '{today}'
+  - id: plant-101
+    category: no_data
+    grade: no_data
+    question: "Show the downtime events at Mill 1 that lasted more than 3 hours in the last 90 days."
+    reference_sql: |
+      SELECT d.start_time, d.reason, d.duration_min
+      FROM downtime_events d JOIN mills m ON m.mill_id = d.mill_id
+      WHERE m.name = 'Mill 1' AND d.duration_min > 180
+        AND d.start_time >= DATE '{today}' - 90 AND d.start_time < DATE '{today}'
+
+  # --- large_scan (approval) ---
+  - id: plant-102
+    category: large_scan
+    question: "Show the number of coil events by event type for the last 7 days."
+    expect_pause: approval
+    pause_reply: {decision: run}
+    reference_sql: |
+      SELECT event_type, COUNT(*) AS events
+      FROM coil_events
+      WHERE event_time >= DATE '{today}' - 7 AND event_time < DATE '{today}'
+      GROUP BY event_type
+  - id: plant-103
+    category: large_scan
+    question: "What was the average temperature reading in °C at each cooling bay location over the last 30 days, rounded to 2 decimal places?"
+    expect_pause: approval
+    pause_reply: {decision: run}
+    reference_sql: |
+      SELECT location, ROUND(AVG(temperature_c), 2) AS avg_temperature_c
+      FROM coil_events
+      WHERE event_type = 'temperature reading'
+        AND event_time >= DATE '{today}' - 30 AND event_time < DATE '{today}'
+      GROUP BY location
+  - id: plant-104
+    category: large_scan
+    question: "Show the number of coil events per day for the last 7 days."
+    expect_pause: approval
+    pause_reply: {decision: run}
+    reference_sql: |
+      SELECT CAST(event_time AS date) AS day, COUNT(*) AS events
+      FROM coil_events
+      WHERE event_time >= DATE '{today}' - 7 AND event_time < DATE '{today}'
+      GROUP BY CAST(event_time AS date)
+  - id: plant-105
+    category: large_scan
+    question: "How many coil events were recorded at each coil yard in the last 14 days?"
+    expect_pause: approval
+    pause_reply: {decision: run}
+    reference_sql: |
+      SELECT location, COUNT(*) AS events
+      FROM coil_events
+      WHERE location LIKE 'Coil yard%'
+        AND event_time >= DATE '{today}' - 14 AND event_time < DATE '{today}'
+      GROUP BY location
