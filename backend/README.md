@@ -193,11 +193,11 @@ npm run build      # production build, also type-checks
 
 ```powershell
 python -m selectai.evals.run --connection all --references-only   # only the reference SQL; free
-python -m selectai.evals.run --connection all                     # asks the agent every question; COSTS MONEY (about $1-3)
+python -m selectai.evals.run --connection all                     # asks the agent every question; COSTS MONEY (about $9 and 35 minutes for the ~200 questions)
 python -m selectai.evals.run --connection plant_db --only plant-001,plant-003
 ```
 
-- The questions are in `evals/questions/<connection>.yaml` at the repo root. Check new cases with `--references-only` first: every `result` case should return at least 1 row.
+- The questions are in `evals/questions/<connection>.yaml` at the repo root. Check new cases with `--references-only` first: every `result` case should return at least 1 row, and a `no_data` case's reference SQL (kept to show there is nothing to find) should return no rows or only zeros and nulls.
 - Each run writes `evals/reports/<YYYYMMDD-HHMM>-<connection>.json` (ignored by git), prints a table, and exits with 1 when accuracy is under 80%.
 - Today defaults to the day after the small build's last day, read from `data/generated/small/build.json`; set it with `--today YYYY-MM-DD`. `--scan-limit` (default 100,000) is the eval user's scan limit, so the small `coil_events` table needs a go-ahead. `--limit N` runs only the first N cases of each file.
 - It runs as the admin `eval@local.test`, created on the first run. Its conversations stay in that user's history.
