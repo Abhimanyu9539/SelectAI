@@ -44,3 +44,878 @@ cases:
     category: no_data
     grade: no_data
     question: "How many complaints did the customer Zenith Moonworks make this year?"
+
+  # --- aggregation ---
+  - id: quality-007
+    category: aggregation
+    question: "How many coils were inspected in the last 7 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS inspected_coils
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 7 AND inspection_date < DATE '{today}'
+  - id: quality-008
+    category: aggregation
+    question: "How many coils were put on hold at inspection in the last 30 days, by mill?"
+    reference_sql: |
+      SELECT mill_code, COUNT(*) AS held_coils
+      FROM inspections
+      WHERE result = 'hold' AND inspection_date >= DATE '{today}' - 30 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code
+  - id: quality-009
+    category: aggregation
+    question: "What was the total tonnage dispatched in the last 30 days?"
+    reference_sql: |
+      SELECT SUM(tonnes) AS tonnes
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+  - id: quality-010
+    category: aggregation
+    question: "How many customer orders are there in each status?"
+    reference_sql: |
+      SELECT status, COUNT(*) AS orders
+      FROM customer_orders
+      GROUP BY status
+  - id: quality-011
+    category: aggregation
+    question: "What is the total ordered tonnage of the orders placed in the last 30 days?"
+    reference_sql: |
+      SELECT SUM(ordered_tonnes) AS ordered_tonnes
+      FROM customer_orders
+      WHERE order_date >= DATE '{today}' - 30 AND order_date < DATE '{today}'
+  - id: quality-012
+    category: aggregation
+    question: "How many defects of each type were found in inspections over the last 30 days?"
+    reference_sql: |
+      SELECT d.defect_type, COUNT(*) AS defects
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE i.inspection_date >= DATE '{today}' - 30 AND i.inspection_date < DATE '{today}'
+      GROUP BY d.defect_type
+  - id: quality-013
+    category: aggregation
+    question: "How many complaints are there in each status?"
+    reference_sql: |
+      SELECT status, COUNT(*) AS complaints
+      FROM complaints
+      GROUP BY status
+  - id: quality-014
+    category: aggregation
+    question: "How many lab tests did each lab run in the last 30 days?"
+    reference_sql: |
+      SELECT lab, COUNT(*) AS lab_tests
+      FROM lab_tests
+      WHERE sample_date >= DATE '{today}' - 30 AND sample_date < DATE '{today}'
+      GROUP BY lab
+  - id: quality-015
+    category: aggregation
+    question: "How many customers do we have in each segment?"
+    reference_sql: |
+      SELECT segment, COUNT(*) AS customers
+      FROM customers
+      GROUP BY segment
+  - id: quality-016
+    category: aggregation
+    question: "How many coils were dispatched to each destination in the last 30 days?"
+    reference_sql: |
+      SELECT destination, COUNT(*) AS coils
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+      GROUP BY destination
+  - id: quality-017
+    category: aggregation
+    question: "What was the average tonnage per dispatched coil over the last 30 days, rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT ROUND(AVG(tonnes), 2) AS avg_tonnes
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+  - id: quality-018
+    category: aggregation
+    question: "How many inspections did each inspector carry out in the last 30 days?"
+    reference_sql: |
+      SELECT inspector, COUNT(*) AS inspections
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 30 AND inspection_date < DATE '{today}'
+      GROUP BY inspector
+  - id: quality-019
+    category: aggregation
+    question: "How many defects of each severity were found in the last 90 days?"
+    reference_sql: |
+      SELECT d.severity, COUNT(*) AS defects
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE i.inspection_date >= DATE '{today}' - 90 AND i.inspection_date < DATE '{today}'
+      GROUP BY d.severity
+  - id: quality-020
+    category: aggregation
+    question: "How many complaints were received in each category in the last 90 days?"
+    reference_sql: |
+      SELECT category, COUNT(*) AS complaints
+      FROM complaints
+      WHERE complaint_date >= DATE '{today}' - 90 AND complaint_date < DATE '{today}'
+      GROUP BY category
+  - id: quality-021
+    category: aggregation
+    question: "What is the average measured length in mm of each defect type, rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT defect_type, ROUND(AVG(length_mm), 2) AS avg_length_mm
+      FROM defects
+      GROUP BY defect_type
+  - id: quality-022
+    category: aggregation
+    question: "How many different trucks carried dispatches in the last 7 days?"
+    reference_sql: |
+      SELECT COUNT(DISTINCT truck_number) AS trucks
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 7 AND dispatch_date < DATE '{today}'
+  - id: quality-023
+    category: aggregation
+    question: "How many customers are there in each country?"
+    reference_sql: |
+      SELECT country, COUNT(*) AS customers
+      FROM customers
+      GROUP BY country
+  - id: quality-024
+    category: aggregation
+    question: "How many lab test results were recorded for each test type in the last 30 days?"
+    reference_sql: |
+      SELECT t.test_type, COUNT(*) AS results
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE t.sample_date >= DATE '{today}' - 30 AND t.sample_date < DATE '{today}'
+      GROUP BY t.test_type
+  - id: quality-025
+    category: aggregation
+    question: "What is the total ordered tonnage by steel grade for the orders placed in the last 90 days?"
+    reference_sql: |
+      SELECT grade_code, SUM(ordered_tonnes) AS ordered_tonnes
+      FROM customer_orders
+      WHERE order_date >= DATE '{today}' - 90 AND order_date < DATE '{today}'
+      GROUP BY grade_code
+
+  # --- time_series ---
+  - id: quality-026
+    category: time_series
+    question: "Show the number of coils inspected per day for the last 7 days."
+    reference_sql: |
+      SELECT inspection_date, COUNT(*) AS inspected_coils
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 7 AND inspection_date < DATE '{today}'
+      GROUP BY inspection_date
+  - id: quality-027
+    category: time_series
+    question: "Show the number of coils dispatched per day for the last 10 days."
+    reference_sql: |
+      SELECT dispatch_date, COUNT(*) AS coils
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 10 AND dispatch_date < DATE '{today}'
+      GROUP BY dispatch_date
+  - id: quality-028
+    category: time_series
+    question: "Show the number of coils put on hold at inspection per day for the last 14 days."
+    reference_sql: |
+      SELECT inspection_date, COUNT(*) AS held_coils
+      FROM inspections
+      WHERE result = 'hold' AND inspection_date >= DATE '{today}' - 14 AND inspection_date < DATE '{today}'
+      GROUP BY inspection_date
+  - id: quality-029
+    category: time_series
+    question: "Show the number of lab tests per sample day for the last 14 days."
+    reference_sql: |
+      SELECT sample_date, COUNT(*) AS lab_tests
+      FROM lab_tests
+      WHERE sample_date >= DATE '{today}' - 14 AND sample_date < DATE '{today}'
+      GROUP BY sample_date
+  - id: quality-030
+    category: time_series
+    question: "Show the number of defects found per inspection day for the last 7 days."
+    reference_sql: |
+      SELECT i.inspection_date, COUNT(*) AS defects
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE i.inspection_date >= DATE '{today}' - 7 AND i.inspection_date < DATE '{today}'
+      GROUP BY i.inspection_date
+  - id: quality-031
+    category: time_series
+    question: "Show the number of out-of-spec lab test results per sample day for the last 7 days."
+    reference_sql: |
+      SELECT t.sample_date, COUNT(*) AS out_of_spec
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE NOT r.within_spec AND t.sample_date >= DATE '{today}' - 7 AND t.sample_date < DATE '{today}'
+      GROUP BY t.sample_date
+  - id: quality-032
+    category: time_series
+    question: "Show the inspection pass rate per day for the last 7 days, as a percentage rounded to 2 decimal places."
+    reference_sql: |
+      SELECT inspection_date, ROUND(100.0 * SUM(CASE WHEN result = 'pass' THEN 1 ELSE 0 END) / COUNT(*), 2) AS pass_rate_pct
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 7 AND inspection_date < DATE '{today}'
+      GROUP BY inspection_date
+  - id: quality-033
+    category: time_series
+    question: "Show the tonnes dispatched per day to energy customers over the last 7 days."
+    reference_sql: |
+      SELECT d.dispatch_date, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE c.segment = 'energy' AND d.dispatch_date >= DATE '{today}' - 7 AND d.dispatch_date < DATE '{today}'
+      GROUP BY d.dispatch_date
+  - id: quality-034
+    category: time_series
+    question: "Show the number of coils from mill M3 inspected per day over the last 14 days."
+    reference_sql: |
+      SELECT inspection_date, COUNT(*) AS inspected_coils
+      FROM inspections
+      WHERE mill_code = 'M3' AND inspection_date >= DATE '{today}' - 14 AND inspection_date < DATE '{today}'
+      GROUP BY inspection_date
+  - id: quality-035
+    category: time_series
+    question: "Show the running total of tonnes dispatched, day by day, for the last 7 days."
+    reference_sql: |
+      SELECT dispatch_date, SUM(SUM(tonnes)) OVER (ORDER BY dispatch_date) AS running_total_tonnes
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 7 AND dispatch_date < DATE '{today}'
+      GROUP BY dispatch_date
+  - id: quality-036
+    category: time_series
+    question: "Show the number of different trucks used for dispatches per day for the last 7 days."
+    reference_sql: |
+      SELECT dispatch_date, COUNT(DISTINCT truck_number) AS trucks
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 7 AND dispatch_date < DATE '{today}'
+      GROUP BY dispatch_date
+  - id: quality-037
+    category: time_series
+    question: "Show the average tonnes per dispatched coil per day for the last 7 days, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT dispatch_date, ROUND(AVG(tonnes), 2) AS avg_tonnes
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 7 AND dispatch_date < DATE '{today}'
+      GROUP BY dispatch_date
+  - id: quality-038
+    category: time_series
+    question: "Show the tonnes dispatched per day for the last 30 days."
+    reference_sql: |
+      SELECT dispatch_date, SUM(tonnes) AS tonnes
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+      GROUP BY dispatch_date
+  - id: quality-039
+    category: time_series
+    question: "Show the number of coils inspected per day for each mill over the last 3 days."
+    reference_sql: |
+      SELECT inspection_date, mill_code, COUNT(*) AS inspected_coils
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 3 AND inspection_date < DATE '{today}'
+      GROUP BY inspection_date, mill_code
+
+  # --- ranking (no ties in the top N) ---
+  - id: quality-040
+    category: ranking
+    ordered: true
+    question: "Who were the top 5 customers by tonnes dispatched in the last 90 days?"
+    reference_sql: |
+      SELECT c.name AS customer, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= DATE '{today}' - 90 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.name ORDER BY tonnes DESC LIMIT 5
+  - id: quality-041
+    category: ranking
+    ordered: true
+    question: "Which 3 destinations received the most tonnes in the last 30 days?"
+    reference_sql: |
+      SELECT destination, SUM(tonnes) AS tonnes
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+      GROUP BY destination ORDER BY tonnes DESC LIMIT 3
+  - id: quality-042
+    category: ranking
+    ordered: true
+    question: "Rank the mills by the number of coils rejected at inspection in the last 90 days, most first."
+    reference_sql: |
+      SELECT mill_code, COUNT(*) AS rejected_coils
+      FROM inspections
+      WHERE result = 'reject' AND inspection_date >= DATE '{today}' - 90 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code ORDER BY rejected_coils DESC
+  - id: quality-043
+    category: ranking
+    ordered: true
+    question: "Which 3 defect types were found most often in the last 30 days?"
+    reference_sql: |
+      SELECT d.defect_type, COUNT(*) AS defects
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE i.inspection_date >= DATE '{today}' - 30 AND i.inspection_date < DATE '{today}'
+      GROUP BY d.defect_type ORDER BY defects DESC LIMIT 3
+  - id: quality-044
+    category: ranking
+    ordered: true
+    question: "Which 3 inspectors found the most defects in the last 30 days?"
+    reference_sql: |
+      SELECT i.inspector, COUNT(*) AS defects
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE i.inspection_date >= DATE '{today}' - 30 AND i.inspection_date < DATE '{today}'
+      GROUP BY i.inspector ORDER BY defects DESC LIMIT 3
+  - id: quality-045
+    category: ranking
+    ordered: true
+    question: "Which 3 measured properties had the most out-of-spec lab results in the last 90 days?"
+    reference_sql: |
+      SELECT r.property, COUNT(*) AS out_of_spec
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE NOT r.within_spec AND t.sample_date >= DATE '{today}' - 90 AND t.sample_date < DATE '{today}'
+      GROUP BY r.property ORDER BY out_of_spec DESC LIMIT 3
+  - id: quality-046
+    category: ranking
+    ordered: true
+    question: "Which 5 customers ordered the most tonnes in orders placed in the last 90 days?"
+    reference_sql: |
+      SELECT c.name AS customer, SUM(o.ordered_tonnes) AS ordered_tonnes
+      FROM customer_orders o JOIN customers c ON c.customer_id = o.customer_id
+      WHERE o.order_date >= DATE '{today}' - 90 AND o.order_date < DATE '{today}'
+      GROUP BY c.name ORDER BY ordered_tonnes DESC LIMIT 5
+  - id: quality-047
+    category: ranking
+    ordered: true
+    question: "Rank the customer segments by tonnes dispatched in the last 30 days, highest first."
+    reference_sql: |
+      SELECT c.segment, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.segment ORDER BY tonnes DESC
+  - id: quality-048
+    category: ranking
+    ordered: true
+    question: "Which 3 customer countries received the most tonnes in the last 90 days?"
+    reference_sql: |
+      SELECT c.country, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= DATE '{today}' - 90 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.country ORDER BY tonnes DESC LIMIT 3
+  - id: quality-049
+    category: ranking
+    ordered: true
+    question: "Which 3 steel grades had the most tonnes dispatched in the last 30 days?"
+    reference_sql: |
+      SELECT o.grade_code, SUM(d.tonnes) AS tonnes
+      FROM dispatches d JOIN customer_orders o ON o.order_id = d.order_id
+      WHERE d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY o.grade_code ORDER BY tonnes DESC LIMIT 3
+  - id: quality-050
+    category: ranking
+    ordered: true
+    question: "Rank the lab test types by the share of their results that were out of spec in the last 90 days, highest first, as a percentage rounded to 2 decimal places."
+    reference_sql: |
+      SELECT t.test_type, ROUND(100.0 * SUM(CASE WHEN NOT r.within_spec THEN 1 ELSE 0 END) / COUNT(*), 2) AS out_of_spec_pct
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE t.sample_date >= DATE '{today}' - 90 AND t.sample_date < DATE '{today}'
+      GROUP BY t.test_type ORDER BY out_of_spec_pct DESC
+  - id: quality-051
+    category: ranking
+    ordered: true
+    question: "Which 3 days in the last 30 days had the most coils dispatched?"
+    reference_sql: |
+      SELECT dispatch_date, COUNT(*) AS coils
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+      GROUP BY dispatch_date ORDER BY coils DESC LIMIT 3
+  - id: quality-052
+    category: ranking
+    ordered: true
+    question: "Which 5 trucks carried the most tonnes in the last 30 days?"
+    reference_sql: |
+      SELECT truck_number, SUM(tonnes) AS tonnes
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+      GROUP BY truck_number ORDER BY tonnes DESC LIMIT 5
+  - id: quality-053
+    category: ranking
+    ordered: true
+    question: "Rank the mills by the share of their coils put on hold at inspection in the last 30 days, highest first, as a percentage rounded to 2 decimal places."
+    reference_sql: |
+      SELECT mill_code, ROUND(100.0 * SUM(CASE WHEN result = 'hold' THEN 1 ELSE 0 END) / COUNT(*), 2) AS hold_pct
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 30 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code ORDER BY hold_pct DESC
+  - id: quality-054
+    category: ranking
+    ordered: true
+    question: "List the 5 longest defects measured in the last 30 days, with their defect type and length in mm."
+    reference_sql: |
+      SELECT d.defect_type, d.length_mm
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE d.length_mm IS NOT NULL AND i.inspection_date >= DATE '{today}' - 30 AND i.inspection_date < DATE '{today}'
+      ORDER BY d.length_mm DESC LIMIT 5
+
+  # --- comparison ---
+  - id: quality-055
+    category: comparison
+    question: "For the orders placed in the last 60 days, show ordered tonnes versus dispatched tonnes by customer segment."
+    reference_sql: |
+      WITH ordered AS (
+        SELECT c.segment, SUM(o.ordered_tonnes) AS ordered_tonnes
+        FROM customer_orders o JOIN customers c ON c.customer_id = o.customer_id
+        WHERE o.order_date >= DATE '{today}' - 60 AND o.order_date < DATE '{today}'
+        GROUP BY c.segment
+      ), shipped AS (
+        SELECT c.segment, SUM(d.tonnes) AS dispatched_tonnes
+        FROM dispatches d
+        JOIN customer_orders o ON o.order_id = d.order_id
+        JOIN customers c ON c.customer_id = o.customer_id
+        WHERE o.order_date >= DATE '{today}' - 60 AND o.order_date < DATE '{today}'
+        GROUP BY c.segment
+      )
+      SELECT ordered.segment, ordered.ordered_tonnes, shipped.dispatched_tonnes
+      FROM ordered JOIN shipped ON shipped.segment = ordered.segment
+  - id: quality-056
+    category: comparison
+    question: "Show the number of coils inspected at each mill in the last 7 days and in the 7 days before that, side by side."
+    reference_sql: |
+      SELECT mill_code,
+        SUM(CASE WHEN inspection_date >= DATE '{today}' - 7 THEN 1 ELSE 0 END) AS last_7_days,
+        SUM(CASE WHEN inspection_date < DATE '{today}' - 7 THEN 1 ELSE 0 END) AS previous_7_days
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 14 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code
+  - id: quality-057
+    category: comparison
+    question: "How many coils were dispatched in the last 7 days compared with the 7 days before? Show both counts and the change (last 7 days minus the 7 days before)."
+    reference_sql: |
+      SELECT
+        SUM(CASE WHEN dispatch_date >= DATE '{today}' - 7 THEN 1 ELSE 0 END) AS last_7_days,
+        SUM(CASE WHEN dispatch_date < DATE '{today}' - 7 THEN 1 ELSE 0 END) AS previous_7_days,
+        SUM(CASE WHEN dispatch_date >= DATE '{today}' - 7 THEN 1 ELSE -1 END) AS change
+      FROM dispatches
+      WHERE dispatch_date >= DATE '{today}' - 14 AND dispatch_date < DATE '{today}'
+  - id: quality-058
+    category: comparison
+    question: "Show the tonnes dispatched to each customer segment last month and this month so far, side by side."
+    reference_sql: |
+      SELECT c.segment,
+        SUM(CASE WHEN d.dispatch_date < date_trunc('month', DATE '{today}') THEN d.tonnes ELSE 0 END) AS last_month_tonnes,
+        SUM(CASE WHEN d.dispatch_date >= date_trunc('month', DATE '{today}') THEN d.tonnes ELSE 0 END) AS this_month_tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= date_trunc('month', DATE '{today}') - INTERVAL '1 month' AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.segment
+  - id: quality-059
+    category: comparison
+    question: "Show the number of coils put on hold at each mill last month and this month so far, side by side."
+    reference_sql: |
+      SELECT mill_code,
+        SUM(CASE WHEN inspection_date < date_trunc('month', DATE '{today}') THEN 1 ELSE 0 END) AS last_month,
+        SUM(CASE WHEN inspection_date >= date_trunc('month', DATE '{today}') THEN 1 ELSE 0 END) AS this_month
+      FROM inspections
+      WHERE result = 'hold'
+        AND inspection_date >= date_trunc('month', DATE '{today}') - INTERVAL '1 month' AND inspection_date < DATE '{today}'
+      GROUP BY mill_code
+  - id: quality-060
+    category: comparison
+    question: "Compare the labs: what share of each lab's test results were out of spec over the last 30 days, as a percentage rounded to 2 decimal places?"
+    reference_sql: |
+      SELECT t.lab, ROUND(100.0 * SUM(CASE WHEN NOT r.within_spec THEN 1 ELSE 0 END) / COUNT(*), 2) AS out_of_spec_pct
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE t.sample_date >= DATE '{today}' - 30 AND t.sample_date < DATE '{today}'
+      GROUP BY t.lab
+  - id: quality-061
+    category: comparison
+    question: "Show each mill's inspection pass rate for the last 30 days and for the 30 days before that, side by side, as percentages rounded to 2 decimal places."
+    reference_sql: |
+      SELECT mill_code,
+        ROUND(100.0 * SUM(CASE WHEN inspection_date >= DATE '{today}' - 30 AND result = 'pass' THEN 1 ELSE 0 END)
+          / SUM(CASE WHEN inspection_date >= DATE '{today}' - 30 THEN 1 ELSE 0 END), 2) AS last_30_days_pct,
+        ROUND(100.0 * SUM(CASE WHEN inspection_date < DATE '{today}' - 30 AND result = 'pass' THEN 1 ELSE 0 END)
+          / SUM(CASE WHEN inspection_date < DATE '{today}' - 30 THEN 1 ELSE 0 END), 2) AS previous_30_days_pct
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 60 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code
+  - id: quality-062
+    category: comparison
+    question: "Show the number of defects of each severity found in the last 30 days and in the 30 days before that, side by side."
+    reference_sql: |
+      SELECT d.severity,
+        SUM(CASE WHEN i.inspection_date >= DATE '{today}' - 30 THEN 1 ELSE 0 END) AS last_30_days,
+        SUM(CASE WHEN i.inspection_date < DATE '{today}' - 30 THEN 1 ELSE 0 END) AS previous_30_days
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE i.inspection_date >= DATE '{today}' - 60 AND i.inspection_date < DATE '{today}'
+      GROUP BY d.severity
+  - id: quality-063
+    category: comparison
+    question: "Show the number of complaints in each category for the last 60 days and for the 60 days before that, side by side."
+    reference_sql: |
+      SELECT category,
+        SUM(CASE WHEN complaint_date >= DATE '{today}' - 60 THEN 1 ELSE 0 END) AS last_60_days,
+        SUM(CASE WHEN complaint_date < DATE '{today}' - 60 THEN 1 ELSE 0 END) AS previous_60_days
+      FROM complaints
+      WHERE complaint_date >= DATE '{today}' - 120 AND complaint_date < DATE '{today}'
+      GROUP BY category
+  - id: quality-064
+    category: comparison
+    question: "Show the number of lab tests each lab ran in the last 30 days and in the 30 days before that, side by side."
+    reference_sql: |
+      SELECT lab,
+        SUM(CASE WHEN sample_date >= DATE '{today}' - 30 THEN 1 ELSE 0 END) AS last_30_days,
+        SUM(CASE WHEN sample_date < DATE '{today}' - 30 THEN 1 ELSE 0 END) AS previous_30_days
+      FROM lab_tests
+      WHERE sample_date >= DATE '{today}' - 60 AND sample_date < DATE '{today}'
+      GROUP BY lab
+  - id: quality-065
+    category: comparison
+    question: "Show the average tonnes per dispatched coil for last month and for this month so far, side by side, rounded to 2 decimal places."
+    reference_sql: |
+      SELECT
+        ROUND(AVG(CASE WHEN dispatch_date < date_trunc('month', DATE '{today}') THEN tonnes END), 2) AS last_month_avg,
+        ROUND(AVG(CASE WHEN dispatch_date >= date_trunc('month', DATE '{today}') THEN tonnes END), 2) AS this_month_avg
+      FROM dispatches
+      WHERE dispatch_date >= date_trunc('month', DATE '{today}') - INTERVAL '1 month' AND dispatch_date < DATE '{today}'
+  - id: quality-066
+    category: comparison
+    question: "Show each inspector's number of inspections in the last 7 days and in the 7 days before that, side by side."
+    reference_sql: |
+      SELECT inspector,
+        SUM(CASE WHEN inspection_date >= DATE '{today}' - 7 THEN 1 ELSE 0 END) AS last_7_days,
+        SUM(CASE WHEN inspection_date < DATE '{today}' - 7 THEN 1 ELSE 0 END) AS previous_7_days
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 14 AND inspection_date < DATE '{today}'
+      GROUP BY inspector
+  - id: quality-067
+    category: comparison
+    question: "For each mill, show the number of coils put on hold and the number of coils rejected at inspection over the last 30 days, side by side."
+    reference_sql: |
+      SELECT mill_code,
+        SUM(CASE WHEN result = 'hold' THEN 1 ELSE 0 END) AS held_coils,
+        SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected_coils
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 30 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code
+  - id: quality-068
+    category: comparison
+    question: "Show the tonnes dispatched yesterday and on the same day a week earlier, side by side."
+    reference_sql: |
+      SELECT
+        SUM(CASE WHEN dispatch_date = DATE '{today}' - 1 THEN tonnes ELSE 0 END) AS yesterday_tonnes,
+        SUM(CASE WHEN dispatch_date = DATE '{today}' - 8 THEN tonnes ELSE 0 END) AS week_earlier_tonnes
+      FROM dispatches
+      WHERE dispatch_date IN (DATE '{today}' - 1, DATE '{today}' - 8)
+  - id: quality-069
+    category: comparison
+    question: "Show the number of coils inspected yesterday and on the same day a week earlier, by mill, side by side."
+    reference_sql: |
+      SELECT mill_code,
+        SUM(CASE WHEN inspection_date = DATE '{today}' - 1 THEN 1 ELSE 0 END) AS yesterday,
+        SUM(CASE WHEN inspection_date = DATE '{today}' - 8 THEN 1 ELSE 0 END) AS week_earlier
+      FROM inspections
+      WHERE inspection_date IN (DATE '{today}' - 1, DATE '{today}' - 8)
+      GROUP BY mill_code
+
+  # --- joins (3+ tables) ---
+  - id: quality-070
+    category: joins
+    question: "Show the tonnes dispatched by customer segment for the last 30 days."
+    reference_sql: |
+      SELECT c.segment, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.segment
+  - id: quality-071
+    category: joins
+    question: "Show the tonnes dispatched by customer country for the last 30 days."
+    reference_sql: |
+      SELECT c.country, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.country
+  - id: quality-072
+    category: joins
+    question: "Show the tonnes dispatched by customer segment and steel grade for the last 30 days."
+    reference_sql: |
+      SELECT c.segment, o.grade_code, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.segment, o.grade_code
+  - id: quality-073
+    category: joins
+    question: "How many coils were dispatched to each automotive customer in the last 30 days?"
+    reference_sql: |
+      SELECT c.name AS customer, COUNT(*) AS coils
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE c.segment = 'automotive' AND d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.name
+  - id: quality-074
+    category: joins
+    question: "How many complaints in the last 90 days were about orders, by customer segment and the steel grade ordered?"
+    reference_sql: |
+      SELECT c.segment, o.grade_code, COUNT(*) AS complaints
+      FROM complaints k
+      JOIN customer_orders o ON o.order_id = k.order_id
+      JOIN customers c ON c.customer_id = k.customer_id
+      WHERE k.complaint_date >= DATE '{today}' - 90 AND k.complaint_date < DATE '{today}'
+      GROUP BY c.segment, o.grade_code
+  - id: quality-075
+    category: joins
+    question: "How many coils with a major defect were dispatched to each customer segment in the last 90 days?"
+    reference_sql: |
+      SELECT c.segment, COUNT(DISTINCT d.coil_number) AS coils
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      JOIN inspections i ON i.coil_number = d.coil_number
+      JOIN defects f ON f.inspection_id = i.inspection_id
+      WHERE f.severity = 'major' AND d.dispatch_date >= DATE '{today}' - 90 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.segment
+  - id: quality-076
+    category: joins
+    question: "For the coils dispatched in the last 90 days, how many lab test results were out of spec, by customer segment?"
+    reference_sql: |
+      SELECT c.segment, COUNT(*) AS out_of_spec_results
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      JOIN lab_tests t ON t.coil_number = d.coil_number
+      JOIN test_results r ON r.test_id = t.test_id
+      WHERE NOT r.within_spec AND d.dispatch_date >= DATE '{today}' - 90 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.segment
+  - id: quality-077
+    category: joins
+    question: "How many of the coils dispatched to customers in Austria in the last 30 days had been put on hold at inspection?"
+    reference_sql: |
+      SELECT COUNT(*) AS held_coils
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      JOIN inspections i ON i.coil_number = d.coil_number
+      WHERE c.country = 'Austria' AND i.result = 'hold'
+        AND d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+  - id: quality-078
+    category: joins
+    question: "Show the tonnes dispatched to energy customers by destination for the last 30 days."
+    reference_sql: |
+      SELECT d.destination, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE c.segment = 'energy' AND d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY d.destination
+  - id: quality-079
+    category: joins
+    question: "Which construction customers received shipments in the last 30 days, and how many tonnes did each receive?"
+    reference_sql: |
+      SELECT c.name AS customer, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE c.segment = 'construction' AND d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.name
+
+  # --- filters ---
+  - id: quality-080
+    category: filters
+    question: "How many coils did inspector C. Rossi put on hold in the last 30 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS held_coils
+      FROM inspections
+      WHERE inspector = 'C. Rossi' AND result = 'hold'
+        AND inspection_date >= DATE '{today}' - 30 AND inspection_date < DATE '{today}'
+  - id: quality-081
+    category: filters
+    question: "How many tonnes were dispatched to Linz in the last 30 days?"
+    reference_sql: |
+      SELECT SUM(tonnes) AS tonnes
+      FROM dispatches
+      WHERE destination = 'Linz, Austria' AND dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+  - id: quality-082
+    category: filters
+    question: "How many critical edge cracks were found in the last 90 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS defects
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE d.defect_type = 'edge crack' AND d.severity = 'critical'
+        AND i.inspection_date >= DATE '{today}' - 90 AND i.inspection_date < DATE '{today}'
+  - id: quality-083
+    category: filters
+    question: "What is the total ordered tonnage of orders that are still open or in production?"
+    reference_sql: |
+      SELECT SUM(ordered_tonnes) AS ordered_tonnes
+      FROM customer_orders
+      WHERE status IN ('open', 'in production')
+  - id: quality-084
+    category: filters
+    question: "How many tensile tests did the Central lab run in the last 30 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS lab_tests
+      FROM lab_tests
+      WHERE lab = 'Central lab' AND test_type = 'tensile'
+        AND sample_date >= DATE '{today}' - 30 AND sample_date < DATE '{today}'
+  - id: quality-085
+    category: filters
+    question: "How many delivery complaints are still being investigated?"
+    reference_sql: |
+      SELECT COUNT(*) AS complaints
+      FROM complaints
+      WHERE category = 'delivery' AND status = 'investigating'
+  - id: quality-086
+    category: filters
+    question: "How many tonnes of DX51D did we dispatch in the last 30 days?"
+    reference_sql: |
+      SELECT SUM(d.tonnes) AS tonnes
+      FROM dispatches d JOIN customer_orders o ON o.order_id = d.order_id
+      WHERE o.grade_code = 'DX51D' AND d.dispatch_date >= DATE '{today}' - 30 AND d.dispatch_date < DATE '{today}'
+  - id: quality-087
+    category: filters
+    question: "How many yield strength results were out of spec in the last 90 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS out_of_spec
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE r.property = 'yield strength (MPa)' AND NOT r.within_spec
+        AND t.sample_date >= DATE '{today}' - 90 AND t.sample_date < DATE '{today}'
+  - id: quality-088
+    category: filters
+    question: "How many coils from mill M2 passed inspection yesterday?"
+    reference_sql: |
+      SELECT COUNT(*) AS passed_coils
+      FROM inspections
+      WHERE mill_code = 'M2' AND result = 'pass' AND inspection_date = DATE '{today}' - 1
+  - id: quality-089
+    category: filters
+    question: "Which orders that are still open or in production are due in the next 14 days? Show their order numbers and due dates."
+    reference_sql: |
+      SELECT order_number, due_date
+      FROM customer_orders
+      WHERE status IN ('open', 'in production')
+        AND due_date >= DATE '{today}' AND due_date < DATE '{today}' + 14
+
+  # --- ambiguity (clarify) ---
+  - id: quality-090
+    category: ambiguity
+    question: "How many rejects did we have in the last 30 days?"
+    expect_pause: clarify
+    pause_reply: {choice: "Failed lab test results"}
+    reference_sql: |
+      SELECT COUNT(*) AS failed_results
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE NOT r.within_spec AND t.sample_date >= DATE '{today}' - 30 AND t.sample_date < DATE '{today}'
+  - id: quality-091
+    category: ambiguity
+    question: "How many rejects were there yesterday?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coils rejected at inspection"}
+    reference_sql: |
+      SELECT COUNT(*) AS rejected_coils
+      FROM inspections
+      WHERE result = 'reject' AND inspection_date = DATE '{today}' - 1
+  - id: quality-092
+    category: ambiguity
+    question: "What's our reject count for this month so far?"
+    expect_pause: clarify
+    pause_reply: {choice: "Failed lab test results"}
+    reference_sql: |
+      SELECT COUNT(*) AS failed_results
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE NOT r.within_spec AND t.sample_date >= date_trunc('month', DATE '{today}') AND t.sample_date < DATE '{today}'
+  - id: quality-093
+    category: ambiguity
+    question: "How many rejects did we have in the last 7 days?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coils rejected at inspection"}
+    reference_sql: |
+      SELECT COUNT(*) AS rejected_coils
+      FROM inspections
+      WHERE result = 'reject' AND inspection_date >= DATE '{today}' - 7 AND inspection_date < DATE '{today}'
+  - id: quality-094
+    category: ambiguity
+    question: "Show the rejects per day for the last 7 days."
+    expect_pause: clarify
+    pause_reply: {choice: "Failed lab test results"}
+    reference_sql: |
+      SELECT t.sample_date, COUNT(*) AS failed_results
+      FROM test_results r JOIN lab_tests t ON t.test_id = r.test_id
+      WHERE NOT r.within_spec AND t.sample_date >= DATE '{today}' - 7 AND t.sample_date < DATE '{today}'
+      GROUP BY t.sample_date
+  - id: quality-095
+    category: ambiguity
+    question: "Did rejects go up or down in the last 7 days compared with the 7 days before? Show both counts."
+    expect_pause: clarify
+    pause_reply: {choice: "Coils rejected at inspection"}
+    reference_sql: |
+      SELECT
+        SUM(CASE WHEN inspection_date >= DATE '{today}' - 7 THEN 1 ELSE 0 END) AS last_7_days,
+        SUM(CASE WHEN inspection_date < DATE '{today}' - 7 THEN 1 ELSE 0 END) AS previous_7_days
+      FROM inspections
+      WHERE result = 'reject' AND inspection_date >= DATE '{today}' - 14 AND inspection_date < DATE '{today}'
+  - id: quality-096
+    category: ambiguity
+    question: "What is the reject total since the start of last month?"
+    expect_pause: clarify
+    pause_reply: {choice: "Coils rejected at inspection"}
+    reference_sql: |
+      SELECT COUNT(*) AS rejected_coils
+      FROM inspections
+      WHERE result = 'reject'
+        AND inspection_date >= date_trunc('month', DATE '{today}') - INTERVAL '1 month' AND inspection_date < DATE '{today}'
+  - id: quality-097
+    category: ambiguity
+    question: "Which customer is our biggest?"
+    expect_pause: clarify
+    pause_reply: {typed_reply: "Biggest by tonnes dispatched in the last 90 days. Show just the top customer and its tonnes."}
+    reference_sql: |
+      SELECT c.name AS customer, SUM(d.tonnes) AS tonnes
+      FROM dispatches d
+      JOIN customer_orders o ON o.order_id = d.order_id
+      JOIN customers c ON c.customer_id = o.customer_id
+      WHERE d.dispatch_date >= DATE '{today}' - 90 AND d.dispatch_date < DATE '{today}'
+      GROUP BY c.name ORDER BY tonnes DESC LIMIT 1
+  - id: quality-098
+    category: ambiguity
+    ordered: true
+    question: "Which mill is doing worst?"
+    expect_pause: clarify
+    pause_reply: {typed_reply: "Worst means the highest share of its coils put on hold or rejected at inspection in the last 30 days. Rank all the mills, worst first, as a percentage rounded to 2 decimal places."}
+    reference_sql: |
+      SELECT mill_code, ROUND(100.0 * SUM(CASE WHEN result IN ('hold', 'reject') THEN 1 ELSE 0 END) / COUNT(*), 2) AS hold_or_reject_pct
+      FROM inspections
+      WHERE inspection_date >= DATE '{today}' - 30 AND inspection_date < DATE '{today}'
+      GROUP BY mill_code ORDER BY hold_or_reject_pct DESC
+
+  # --- no_data (the reference SQL shows there is none) ---
+  - id: quality-099
+    category: no_data
+    grade: no_data
+    question: "How many coils have been inspected today?"
+    reference_sql: |
+      SELECT COUNT(*) AS inspected_coils
+      FROM inspections
+      WHERE inspection_date = DATE '{today}'
+  - id: quality-100
+    category: no_data
+    grade: no_data
+    question: "How many complaints did customers in Spain make in the last 90 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS complaints
+      FROM complaints k JOIN customers c ON c.customer_id = k.customer_id
+      WHERE c.country = 'Spain' AND k.complaint_date >= DATE '{today}' - 90 AND k.complaint_date < DATE '{today}'
+  - id: quality-101
+    category: no_data
+    grade: no_data
+    question: "How many coils were dispatched to Hamburg in the last 30 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS coils
+      FROM dispatches
+      WHERE destination LIKE 'Hamburg%' AND dispatch_date >= DATE '{today}' - 30 AND dispatch_date < DATE '{today}'
+  - id: quality-102
+    category: no_data
+    grade: no_data
+    question: "How many defects longer than 5 metres were found in the last 90 days?"
+    reference_sql: |
+      SELECT COUNT(*) AS defects
+      FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
+      WHERE d.length_mm > 5000 AND i.inspection_date >= DATE '{today}' - 90 AND i.inspection_date < DATE '{today}'
