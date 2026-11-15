@@ -11,7 +11,7 @@ import pytest
 
 from selectai.agent.store import ConversationBusy
 from selectai.appdb.models import QueryRun
-from tests.fakes import msg
+from tests.fakes import Streamed, msg
 from tests.fixtures.agent import (
     NO_RESULT_ANSWER,
     OTHER_SQL,
@@ -85,6 +85,27 @@ async def test_happy_path_answers_and_shows_each_step(make_agent):
         "thinking": "",
         "signature": "sig-1",
     }
+
+
+async def test_answer_text_streams_live_and_is_never_stored(make_agent):
+    # The happy path, with the final answer's JSON arriving in 7-character pieces.
+    answer_json = json.dumps(GOOD_ANSWER)
+    pieces = [answer_json[i : i + 7] for i in range(0, len(answer_json), 7)]
+    script = happy_script()
+    script[-1] = Streamed(pieces, script[-1])
+    s = await make_agent(script, run_outcomes={SQL: ran()})
+    queue = s.agent.bus.subscribe(s.cid)
+
+    result = await s.agent.first_turn(s.cid, QUESTION, s.tctx, TODAY)
+
+    assert result.status == "answered"
+    published = [queue.get_nowait() for _ in range(queue.qsize())]
+    types = [e.type for e in published]
+    deltas = [e for e in published if e.type == "answer.delta"]
+    assert len(deltas) > 1 and all(e.seq == 0 for e in deltas)
+    assert "".join(e.payload["text"] for e in deltas) == GOOD_ANSWER["answer"]
+    assert types[-1] == "answer.completed"  # after every delta
+    assert "answer.delta" not in [e.type for e in await events_of(s)]
 
 
 async def test_every_request_starts_with_the_one_before(make_agent):

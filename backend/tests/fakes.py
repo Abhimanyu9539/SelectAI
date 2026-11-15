@@ -4,6 +4,7 @@ import asyncio
 import copy
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import anthropic
@@ -28,15 +29,38 @@ def msg(*blocks: dict, stop_reason: str) -> anthropic.types.Message:
     )
 
 
+@dataclass
+class Streamed:
+    """A scripted response whose stream first yields one text delta event per string in deltas."""
+
+    deltas: list[str]
+    message: anthropic.types.Message
+
+
+def text_delta(text: str) -> anthropic.types.RawContentBlockDeltaEvent:
+    """The stream event the SDK yields for each piece of a text block as Claude writes it."""
+    return anthropic.types.RawContentBlockDeltaEvent.model_validate(
+        {
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {"type": "text_delta", "text": text},
+        }
+    )
+
+
 ScriptItem = (
-    anthropic.types.Message | Exception | Callable[[dict], anthropic.types.Message]
+    anthropic.types.Message
+    | Exception
+    | Streamed
+    | Callable[[dict], anthropic.types.Message]
 )
 
 
 class FakeAnthropic:
     """Stands in for anthropic.AsyncAnthropic. Each messages.stream call takes the next scripted item.
 
-    The stream yields no events; get_final_message() returns the item, or raises it if it's an exception.
+    The stream yields the text delta events of a Streamed item, and no events otherwise; get_final_message()
+    returns the item's message, or raises the item if it's an exception.
     A callable item is called with the request's keyword arguments and gives the response (for example, an
     answer that names the result_id run_sql returned). With a `gate`, every response waits until it is set.
     `requests` records the keyword arguments of every call.
@@ -53,15 +77,22 @@ class FakeAnthropic:
         item = self.script.pop(0)
         if callable(item):
             item = item(kw)
-        return _FakeStream(item, self.gate)
+        deltas: list[str] = []
+        if isinstance(item, Streamed):
+            deltas, item = item.deltas, item.message
+        return _FakeStream(item, self.gate, [text_delta(d) for d in deltas])
 
 
 class _FakeStream:
     def __init__(
-        self, item: anthropic.types.Message | Exception, gate: asyncio.Event | None
+        self,
+        item: anthropic.types.Message | Exception,
+        gate: asyncio.Event | None,
+        events: list[anthropic.types.RawContentBlockDeltaEvent],
     ):
         self.item = item
         self.gate = gate
+        self.events = events
 
     async def __aenter__(self):
         return self
@@ -73,7 +104,9 @@ class _FakeStream:
         return self
 
     async def __anext__(self):
-        raise StopAsyncIteration
+        if not self.events:
+            raise StopAsyncIteration
+        return self.events.pop(0)
 
     async def get_final_message(self) -> anthropic.types.Message:
         if self.gate is not None:

@@ -23,6 +23,7 @@ from selectai.agent.gateway import Usage, build_request, call_model, to_param_bl
 from selectai.agent.prompts import build_system, build_user_turn
 from selectai.agent.specs import AnswerInvalid, AnswerSpec, validate_answer
 from selectai.agent.store import ConversationBusy, ConversationStore
+from selectai.agent.streaming import AnswerTextStreamer
 from selectai.agent.tool_inputs import AskUserInput, RequestGoAheadInput
 from selectai.agent.tools import PAUSING_TOOLS, ToolContext, ToolOutput, execute_tool
 from selectai.config import Settings
@@ -226,7 +227,7 @@ class Agent:
             request = build_request(
                 system, await self.store.load_messages(cid), self.settings
             )
-            response = await self._call_model(request, state)
+            response = await self._call_model(request, state, events)
             # Stored before any tool runs and never edited: the history only grows, which keeps the cache valid.
             await self.store.append_message(
                 cid, "assistant", to_param_blocks(response.content)
@@ -427,11 +428,24 @@ class Agent:
             set_attributes(span, is_error=output.is_error, label=output.step_label)
             return output
 
-    async def _call_model(self, request: dict, state: _TurnState) -> Any:
-        """One model call, traced with the model that answered, why it stopped and the tokens it used."""
+    async def _call_model(
+        self, request: dict, state: _TurnState, events: TurnEvents
+    ) -> Any:
+        """One model call, traced with the model that answered, why it stopped and the tokens it used.
+
+        While Claude writes an answer, its text goes out live as answer.delta events, which are never stored.
+        """
         state.model_calls += 1
+        streamer = AnswerTextStreamer()
+
+        async def on_event(event: Any) -> None:
+            if event.type == "content_block_delta" and event.delta.type == "text_delta":
+                text = streamer.feed(event.delta.text)
+                if text:
+                    await events.emit_transient(ev.ANSWER_DELTA, {"text": text})
+
         with traced("agent.model_call", model=self.settings.agent_model) as span:
-            response = await call_model(self.client, request)
+            response = await call_model(self.client, request, on_event)
             u = response.usage
             set_attributes(
                 span,
