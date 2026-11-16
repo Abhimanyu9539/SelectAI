@@ -1,3 +1,22 @@
+# The api, worker and beat services share this: the backend image, settings from .env, and the
+# addresses of the other services as a container sees them (localhost inside a container is itself).
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    APP_DB_URL: postgresql+psycopg://selectai:selectai@app-pg:5432/selectai
+    REDIS_URL: redis://redis:6379/0
+    OTLP_ENDPOINT: http://jaeger:4317
+    PLANT_DB_RO_URL: postgresql+psycopg://selectai_ro:${RO_PASSWORD}@target-pg:5432/plant_db
+    QUALITY_DB_RO_URL: postgresql+psycopg://selectai_ro:${RO_PASSWORD}@target-pg:5432/quality_db
+  depends_on:
+    app-pg:
+      condition: service_healthy
+    redis:
+      condition: service_started
+    target-pg:
+      condition: service_started
+
 services:
   # PLANT_DB and QUALITY_DB (databases plant_db and quality_db, created in Task 10).
   target-pg:
@@ -22,6 +41,11 @@ services:
     volumes:
       - app-pg-data:/var/lib/postgresql/data
       - ./infra/app-pg-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    # So the backend containers wait for it before they run the migrations.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "selectai", "-d", "selectai"]
+      interval: 2s
+      retries: 15
 
   redis:
     image: redis:7
@@ -47,6 +71,33 @@ services:
     ports:
       - "16686:16686"
       - "4317:4317"
+
+  api:
+    <<: *backend
+    command: uvicorn --factory selectai.api.app:create_app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+
+  # Runs the approved long queries.
+  worker:
+    <<: *backend
+    command: celery -A selectai.worker.celery_app worker --loglevel=info --concurrency=2
+
+  # Starts the nightly clean-up.
+  beat:
+    <<: *backend
+    command: celery -A selectai.worker.celery_app beat --loglevel=info
+
+  # The page at http://localhost:3000. Its /api/... calls go to the api service.
+  web:
+    build:
+      context: ./frontend
+      args:
+        API_ORIGIN: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
 
 volumes:
   target-pg-data:
