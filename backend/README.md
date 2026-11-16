@@ -36,9 +36,11 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 From the **repo root**:
 
 ```powershell
-docker compose up -d
+docker compose up -d target-pg app-pg redis redis-ui jaeger
 docker compose ps        # all five services should be running
 ```
+
+- Name the services: a plain `docker compose up -d` also starts the app itself in containers (step 14).
 
 
 | Service     | Host port        | What it is                                                                       |
@@ -202,6 +204,22 @@ python -m selectai.evals.run --connection plant_db --only plant-001,plant-003
 - Today defaults to the day after the small build's last day, read from `data/generated/small/build.json`; set it with `--today YYYY-MM-DD`. `--scan-limit` (default 100,000) is the eval user's scan limit, so the small `coil_events` table needs a go-ahead. `--limit N` runs only the first N cases of each file.
 - It runs as the admin `eval@local.test`, created on the first run. Its conversations stay in that user's history.
 - Needs the Docker services (step 2), the plant databases (step 3), the tables (step 4), the connections (step 6), the schemas (step 7) and the glossary (step 8). No worker: approved queries run in this process.
+
+## 14. Run the whole app in Docker
+
+First stop the API (step 10) and `npm run dev` (step 12) on your machine: the containers use ports 8000 and 3000. Then, from the **repo root**:
+
+```powershell
+docker compose up -d --build          # the five services from step 2, plus api, worker, beat and web
+docker compose ps                     # all nine should be running
+docker compose logs -f api            # or worker, beat, web
+docker compose stop api worker beat web
+```
+
+- Open http://localhost:3000 and sign in as a user from step 5. Traces are in Jaeger at http://localhost:16686.
+- Each backend container runs the migrations and `seed-connections` before it starts. It still needs the plant databases (step 3), users (step 5), schemas (step 7) and glossary (step 8).
+- The web image fixes the API address (`http://api:8000`) when it is built. Add `--build` again after changing code.
+- Going back to the API on your machine: the containers seeded the connections with container host names, so after `docker compose stop api worker beat web` run `python -m selectai seed-connections` again from `backend/`.
 
 ---
 
