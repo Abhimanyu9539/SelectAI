@@ -35,6 +35,10 @@ dev = ["pytest", "pytest-asyncio", "fakeredis", "ruff", "asgi-lifespan"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# The schema SQL and YAML files the app reads at runtime, so `pip install .` (the Docker image) has them too.
+[tool.setuptools.package-data]
+"selectai.synth" = ["schema/*"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
