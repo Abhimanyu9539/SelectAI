@@ -39,7 +39,7 @@ async def get_current_user(
     session: Annotated[AsyncSession, Depends(get_session)],
     token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> CurrentUser:
-    """The user in the session cookie. 401 if it is missing, invalid or expired, or the user is gone."""
+    """The user in the session cookie. 401 if it is missing, invalid or expired, or the user is gone or disabled."""
     settings: Settings = request.app.state.settings
     user_id = None
     if token:
@@ -49,7 +49,7 @@ async def get_current_user(
             settings.session_max_age_s,
         )
     user = await session.get(User, user_id) if user_id else None
-    if user is None:
+    if user is None or not user.is_active:
         raise HTTPException(401, "Sign in to continue.")
     return CurrentUser(id=user.id, email=user.email, name=user.name, role=user.role)
 
@@ -57,9 +57,14 @@ async def get_current_user(
 SignedIn = Annotated[CurrentUser, Depends(get_current_user)]
 
 
-async def owned_conversation(
-    app_state, user: CurrentUser, conversation_id: uuid.UUID
-) -> ConversationRow:
+def require_admin(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    """The signed-in user if they are an admin. 403 for staff."""
+    if user.role != "admin":
+        raise HTTPException(403, "Only admins can do this.")
+    return user
+
+
+async def owned_conversation(app_state, user: CurrentUser, conversation_id: uuid.UUID) -> ConversationRow:
     """The user's conversation. 404 if it doesn't exist or is someone else's, so its existence isn't revealed."""
     row = await app_state.store.get(conversation_id)
     if row is None or row.user_id != user.id:

@@ -1,4 +1,4 @@
-"""Sign-in and sign-out. The session is a signed token in an HttpOnly cookie."""
+"""Sign-in, sign-out and changing your own password. The session is a signed token in an HttpOnly cookie."""
 
 from typing import Annotated
 
@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from selectai.api.deps import SESSION_COOKIE, CurrentUser, get_current_user, get_session
-from selectai.appdb.accounts import authenticate
+from selectai.appdb.accounts import authenticate, set_password
 from selectai.auth.sessions import make_session_token
 from selectai.config import Settings
 
@@ -17,6 +17,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class LoginBody(BaseModel):
     email: str
     password: str
+
+
+class PasswordBody(BaseModel):
+    current_password: str
+    new_password: str
 
 
 @router.post("/login")
@@ -49,3 +54,17 @@ async def logout(response: Response) -> None:
 @router.get("/me")
 async def me(user: Annotated[CurrentUser, Depends(get_current_user)]) -> CurrentUser:
     return user
+
+
+@router.post("/password", status_code=204)
+async def change_password(
+    body: PasswordBody,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> None:
+    if await authenticate(session, user.email, body.current_password) is None:
+        raise HTTPException(400, "Your current password is wrong.")
+    try:
+        await set_password(session, user.id, body.new_password)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
