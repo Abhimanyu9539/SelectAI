@@ -1,10 +1,20 @@
-"""The 11 phase-1 app tables. migrations/versions/0001_phase1.py creates them; keep the two in step."""
+"""The app tables: 11 from phase 1 (migrations/versions/0001_phase1.py) and 4 from phase 2
+(0002_phase2.py), which also adds columns to phase 1 tables. Keep the models and migrations in step."""
 
 import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, func, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -24,13 +34,16 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('admin', 'staff')", name="ck_users_role"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'staff')", name="ck_users_role"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_DEFAULT)
     email: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
     password_hash: Mapped[str]
     role: Mapped[str]
+    is_active: Mapped[bool] = mapped_column(server_default=text("true"))
 
 
 class Connection(Base):
@@ -50,14 +63,34 @@ class Connection(Base):
 
 
 class ConnectionAccess(Base):
+    """One row for a role, or for one user, on a connection."""
+
     __tablename__ = "connection_access"
-    __table_args__ = (UniqueConstraint("role", "connection_id"),)
+    __table_args__ = (
+        UniqueConstraint("role", "connection_id"),
+        CheckConstraint(
+            "(role IS NULL) <> (user_id IS NULL)",
+            name="ck_connection_access_role_or_user",
+        ),
+        Index(
+            "ix_connection_access_user_id_connection_id",
+            "user_id",
+            "connection_id",
+            unique=True,
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    role: Mapped[str]
+    role: Mapped[str | None]
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE")
+    )
     connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id"))
     allowed_tables: Mapped[list[str] | None]  # NULL means all tables
-    denied_columns: Mapped[list[str]] = mapped_column(server_default="{}")  # "table.column"
+    denied_columns: Mapped[list[str]] = mapped_column(
+        server_default="{}"
+    )  # "table.column"
     scan_limit: Mapped[int] = mapped_column(BigInteger)
 
 
@@ -78,7 +111,9 @@ class SchemaColumn(Base):
     __tablename__ = "schema_columns"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    table_id: Mapped[int] = mapped_column(ForeignKey("schema_tables.id", ondelete="CASCADE"))
+    table_id: Mapped[int] = mapped_column(
+        ForeignKey("schema_tables.id", ondelete="CASCADE")
+    )
     name: Mapped[str]
     data_type: Mapped[str]
     is_primary_key: Mapped[bool]
@@ -107,8 +142,14 @@ class Conversation(Base):
             "status IN ('running', 'awaiting_clarification', 'awaiting_approval', 'answered', 'failed')",
             name="ck_conversations_status",
         ),
-        Index("ix_conversations_user_id_updated_at", "user_id", text("updated_at DESC")),
-        Index("ix_conversations_search_doc", text("to_tsvector('english', search_doc)"), postgresql_using="gin"),
+        Index(
+            "ix_conversations_user_id_updated_at", "user_id", text("updated_at DESC")
+        ),
+        Index(
+            "ix_conversations_search_doc",
+            text("to_tsvector('english', search_doc)"),
+            postgresql_using="gin",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_DEFAULT)
@@ -122,6 +163,9 @@ class Conversation(Base):
     error: Mapped[str | None]
     search_doc: Mapped[str] = mapped_column(server_default="")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    share_token: Mapped[str | None] = mapped_column(unique=True)
+    # {"<turn>": {"chart": ChartSpec, "result_id": str, "sql": str, "sql_edited": true}}; every key optional.
+    overrides: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
 
 
 class Message(Base):
@@ -129,7 +173,9 @@ class Message(Base):
     __table_args__ = (UniqueConstraint("conversation_id", "position"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE")
+    )
     position: Mapped[int]
     role: Mapped[str]
     content: Mapped[Any] = mapped_column(JSONB)  # stored exactly as sent or returned
@@ -142,7 +188,9 @@ class AgentStep(Base):
     __table_args__ = (UniqueConstraint("conversation_id", "seq"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE")
+    )
     turn: Mapped[int]
     seq: Mapped[int]
     event_type: Mapped[str]
@@ -179,6 +227,10 @@ class QueryRun(Base):
     result_rows: Mapped[Any | None] = mapped_column(JSONB)
     error: Mapped[str | None]
     approval_id: Mapped[uuid.UUID | None]
+    tables: Mapped[list[str]] = mapped_column(server_default="{}")
+    saved_query_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("saved_queries.id", ondelete="SET NULL")
+    )
 
 
 class Approval(Base):
@@ -189,3 +241,63 @@ class Approval(Base):
     user_id: Mapped[uuid.UUID]
     connection_id: Mapped[str]
     approved_by: Mapped[uuid.UUID]
+
+
+class UserScanLimit(Base):
+    """The scan limit a user picked for themselves on one connection."""
+
+    __tablename__ = "user_scan_limits"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id"), primary_key=True)
+    scan_limit: Mapped[int] = mapped_column(BigInteger)
+
+
+class SavedQuery(Base):
+    __tablename__ = "saved_queries"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_DEFAULT)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id"))
+    question: Mapped[str]
+    sql: Mapped[str]
+    chart_spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Feedback(Base):
+    """A thumbs up or down on one turn's answer. Deleted along with its conversation."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (
+        CheckConstraint("rating IN ('up', 'down')", name="ck_feedback_rating"),
+        CheckConstraint("status IN ('open', 'resolved')", name="ck_feedback_status"),
+        UniqueConstraint("conversation_id", "turn", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_DEFAULT)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    turn: Mapped[int]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    rating: Mapped[str]
+    comment: Mapped[str | None]
+    status: Mapped[str] = mapped_column(server_default="open")
+    resolved_by: Mapped[uuid.UUID | None]
+    resolution: Mapped[str | None]
+
+
+class VerifiedExample(Base):
+    """A question and its SQL that an admin approved. These go into the system prompt."""
+
+    __tablename__ = "verified_examples"
+    __table_args__ = (
+        CheckConstraint("source IN ('feedback', 'saved_query', 'manual')", name="ck_verified_examples_source"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id"))
+    question: Mapped[str]
+    sql: Mapped[str]
+    tables: Mapped[list[str]]
+    source: Mapped[str]
+    approved_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

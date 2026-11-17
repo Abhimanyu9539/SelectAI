@@ -39,6 +39,10 @@ where = ["src"]
 [tool.setuptools.package-data]
 "selectai.synth" = ["schema/*"]
 
+# The code is written to about 120 columns; the editor's format-on-save hook runs `ruff format`.
+[tool.ruff]
+line-length = 120
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
