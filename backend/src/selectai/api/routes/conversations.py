@@ -25,17 +25,16 @@ from selectai.api.deps import (
 )
 from selectai.api.redact import redact_for
 from selectai.api.views import conversation_detail, conversation_summary
-from selectai.connections.registry import UnknownConnection
+from selectai.connections.registry import NoAccess, UnknownConnection
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 UNKNOWN_CONNECTION = "That database isn't available."
+NO_ACCESS = "You don't have access to this database."
 BUSY = "Select AI is still working on this conversation."
 NOT_WAITING = "This conversation isn't waiting for a reply."
 
-Question = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
-]
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class NewConversation(BaseModel):
@@ -48,32 +47,24 @@ class FollowUp(BaseModel):
 
 
 @router.post("", status_code=201)
-async def create_conversation(
-    body: NewConversation, request: Request, user: SignedIn
-) -> dict:
+async def create_conversation(body: NewConversation, request: Request, user: SignedIn) -> dict:
     state = request.app.state
     # Built before the conversation exists, so an unknown connection leaves nothing behind.
     tctx = await _tool_context(state, user, body.connection_id, None)
     cid = await state.store.create(user.id, body.connection_id, body.question)
     tctx = ToolContext(replace(tctx.query, conversation_id=cid), tctx.service)
-    await state.agent.start_turn(
-        cid, body.question, tctx, today_for(state.settings), first=True
-    )
+    await state.agent.start_turn(cid, body.question, tctx, today_for(state.settings), first=True)
     _in_background(state, state.agent.run_turn(cid, tctx))
     return {"id": cid}
 
 
 @router.post("/{conversation_id}/messages", status_code=202)
-async def follow_up(
-    conversation_id: uuid.UUID, body: FollowUp, request: Request, user: SignedIn
-) -> dict:
+async def follow_up(conversation_id: uuid.UUID, body: FollowUp, request: Request, user: SignedIn) -> dict:
     state = request.app.state
     row = await owned_conversation(state, user, conversation_id)
     tctx = await _tool_context(state, user, row.connection_id, row.id)
     try:
-        await state.agent.start_turn(
-            row.id, body.question, tctx, today_for(state.settings), first=False
-        )
+        await state.agent.start_turn(row.id, body.question, tctx, today_for(state.settings), first=False)
     except ConversationBusy:
         raise HTTPException(409, BUSY) from None
     _in_background(state, state.agent.run_turn(row.id, tctx))
@@ -81,9 +72,7 @@ async def follow_up(
 
 
 @router.post("/{conversation_id}/resume", status_code=202)
-async def resume(
-    conversation_id: uuid.UUID, reply: ResumeReply, request: Request, user: SignedIn
-) -> dict:
+async def resume(conversation_id: uuid.UUID, reply: ResumeReply, request: Request, user: SignedIn) -> dict:
     state = request.app.state
     row = await owned_conversation(state, user, conversation_id)
     tctx = await _tool_context(state, user, row.connection_id, row.id)
@@ -109,9 +98,7 @@ async def list_conversations(
 
 
 @router.get("/{conversation_id}")
-async def get_conversation(
-    conversation_id: uuid.UUID, request: Request, user: SignedIn
-) -> dict:
+async def get_conversation(conversation_id: uuid.UUID, request: Request, user: SignedIn) -> dict:
     state = request.app.state
     row = await owned_conversation(state, user, conversation_id)
     events = await state.store.events_after(row.id, 0)
@@ -119,19 +106,17 @@ async def get_conversation(
 
 
 @router.delete("/{conversation_id}", status_code=204)
-async def delete_conversation(
-    conversation_id: uuid.UUID, request: Request, user: SignedIn
-) -> None:
+async def delete_conversation(conversation_id: uuid.UUID, request: Request, user: SignedIn) -> None:
     state = request.app.state
     row = await owned_conversation(state, user, conversation_id)
     await state.store.delete(row.id)
 
 
-async def _tool_context(
-    state, user: CurrentUser, connection_id: str, conversation_id: uuid.UUID | None
-) -> ToolContext:
+async def _tool_context(state, user: CurrentUser, connection_id: str, conversation_id: uuid.UUID | None) -> ToolContext:
     try:
         return await build_tool_context(state, user, connection_id, conversation_id)
+    except NoAccess:
+        raise HTTPException(403, NO_ACCESS) from None
     except UnknownConnection:
         raise HTTPException(404, UNKNOWN_CONNECTION) from None
 

@@ -72,14 +72,10 @@ class Env:
 
 def summarize(results: list[CaseResult]) -> dict:
     total_cost = sum(r.cost_usd for r in results)
-    categories = dict.fromkeys(
-        r.category for r in results
-    )  # in the order they first appear
+    categories = dict.fromkeys(r.category for r in results)  # in the order they first appear
     return {
         **_counts(results),
-        "by_category": {
-            c: _counts([r for r in results if r.category == c]) for c in categories
-        },
+        "by_category": {c: _counts([r for r in results if r.category == c]) for c in categories},
         "total_cost_usd": round(total_cost, 6),
         "avg_cost_usd": round(total_cost / len(results), 6) if results else 0.0,
     }
@@ -120,13 +116,9 @@ async def make_env(
     async with sf() as session:
         user_id = await _eval_user_id(session)
         connection = await get_connection(session, connection_id)
-        policy = replace(
-            await get_policy(session, "admin", connection_id), scan_limit=scan_limit
-        )
+        policy = replace(await get_policy(session, user_id, "admin", connection_id), scan_limit=scan_limit)
         catalog = await load_catalog(session, connection_id, policy)
-    query = QueryContext(
-        user_id, "admin", connection, catalog, policy, conversation_id=None
-    )
+    query = QueryContext(user_id, "admin", connection, catalog, policy, conversation_id=None)
     return Env(agent, results, service, query, today)
 
 
@@ -134,9 +126,7 @@ async def _eval_user_id(session: AsyncSession) -> uuid.UUID:
     """The eval user's id. The first run creates the user, with a random password nobody needs."""
     user = await session.scalar(select(User).where(User.email == EVAL_EMAIL))
     if user is None:
-        user = await create_user(
-            session, EVAL_EMAIL, "Eval", "admin", secrets.token_urlsafe(16)
-        )
+        user = await create_user(session, EVAL_EMAIL, "Eval", "admin", secrets.token_urlsafe(16))
     return user.id
 
 
@@ -158,24 +148,16 @@ async def reference_result(env: Env, sql: str) -> QueryResult:
 async def run_case(env: Env, case: EvalCase) -> CaseResult:
     start = time.monotonic()
     try:
-        expected = (
-            await reference_result(env, case.reference_sql)
-            if case.reference_sql
-            else None
-        )
+        expected = await reference_result(env, case.reference_sql) if case.reference_sql else None
     except (QueryFailed, QueryTimeout) as e:
-        return CaseResult(
-            case.id, case.category, False, f"reference SQL failed: {e}", 0.0, 0.0, 0
-        )
+        return CaseResult(case.id, case.category, False, f"reference SQL failed: {e}", 0.0, 0.0, 0)
 
     store = env.agent.store
     cid = await store.create(env.query.user_id, env.query.connection.id, case.question)
     turns: list[TurnResult] = []
     try:
         grade = await _ask(env, case, cid, expected, turns)
-    except (
-        ResumeInvalid
-    ) as e:  # the case's pause_reply doesn't fit what the agent asked
+    except ResumeInvalid as e:  # the case's pause_reply doesn't fit what the agent asked
         grade = Grade(False, f"pause_reply doesn't fit: {e}")
 
     # Each model call stores exactly one assistant message.
@@ -217,9 +199,7 @@ async def _ask(
 
     if turn.status == "failed":
         return Grade(False, turn.error)
-    actual = (
-        await env.results.get(turn.answer.result_id) if turn.answer.result_id else None
-    )
+    actual = await env.results.get(turn.answer.result_id) if turn.answer.result_id else None
     if case.grade == "no_data":
         return grade_no_data(actual)
     if actual is None:
@@ -281,14 +261,10 @@ async def _main(args: argparse.Namespace, settings: Settings, today: date) -> in
         sf, client = session_factory(engine), make_client(settings)
         if not args.references_only:
             print(ROW.format("case", "category", "", "time", "cost", "calls", "reason"))
-        for connection_id in (
-            CONNECTIONS if args.connection == "all" else [args.connection]
-        ):
+        for connection_id in CONNECTIONS if args.connection == "all" else [args.connection]:
             cases = load_cases(QUESTIONS_DIR / f"{connection_id}.yaml").cases
             cases = [c for c in cases if only is None or c.id in only][: args.limit]
-            env = await make_env(
-                sf, settings, redis, client, connection_id, today, args.scan_limit
-            )
+            env = await make_env(sf, settings, redis, client, connection_id, today, args.scan_limit)
             for case in cases:
                 if args.references_only:
                     print(await _reference_line(env, case), flush=True)
@@ -316,9 +292,7 @@ def main(argv: list[str] | None = None) -> None:
         default=100_000,
         help="the eval user's scan limit (default 100,000, so the small coil_events table needs a go-ahead)",
     )
-    parser.add_argument(
-        "--only", help="comma-separated case ids, e.g. plant-001,plant-003"
-    )
+    parser.add_argument("--only", help="comma-separated case ids, e.g. plant-001,plant-003")
     parser.add_argument("--limit", type=int, help="only the first N cases of each file")
     parser.add_argument(
         "--references-only",
@@ -326,15 +300,9 @@ def main(argv: list[str] | None = None) -> None:
         help="only run the reference SQL and print each case's row count; costs nothing",
     )
     args = parser.parse_args(argv)
-    today = args.today or default_today(
-        Path(settings.generated_dir) / "small" / "build.json"
-    )
+    today = args.today or default_today(Path(settings.generated_dir) / "small" / "build.json")
     # psycopg's async mode needs a selector event loop; Windows defaults to Proactor.
-    sys.exit(
-        asyncio.run(
-            _main(args, settings, today), loop_factory=asyncio.SelectorEventLoop
-        )
-    )
+    sys.exit(asyncio.run(_main(args, settings, today), loop_factory=asyncio.SelectorEventLoop))
 
 
 if __name__ == "__main__":

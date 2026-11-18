@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from selectai.api.deps import SignedIn
 from selectai.appdb.models import Connection, SchemaTable
-from selectai.connections.registry import UnknownConnection, get_policy
+from selectai.connections.registry import NoAccess, get_policy
 from selectai.synth.descriptions import SCHEMA_DIR
 
 router = APIRouter(prefix="/connections", tags=["connections"])
@@ -24,26 +24,18 @@ def load_suggestions() -> dict[str, list[str]]:
 
 @router.get("")
 async def list_connections(request: Request, user: SignedIn) -> list[dict]:
-    """Only connections the role has a policy for; table_count counts the tables it may see."""
+    """Only connections the user or their role has access to; table_count counts the tables they may see."""
     suggestions = load_suggestions()
     out = []
     async with request.app.state.session_factory() as session:
-        connections = (
-            await session.scalars(select(Connection).order_by(Connection.id))
-        ).all()
+        connections = (await session.scalars(select(Connection).order_by(Connection.id))).all()
         for c in connections:
             try:
-                policy = await get_policy(session, user.role, c.id)
-            except UnknownConnection:
+                policy = await get_policy(session, user.id, user.role, c.id)
+            except NoAccess:
                 continue
-            tables = await session.scalars(
-                select(SchemaTable.name).where(SchemaTable.connection_id == c.id)
-            )
-            visible = [
-                t
-                for t in tables
-                if policy.allowed_tables is None or t in policy.allowed_tables
-            ]
+            tables = await session.scalars(select(SchemaTable.name).where(SchemaTable.connection_id == c.id))
+            visible = [t for t in tables if policy.allowed_tables is None or t in policy.allowed_tables]
             out.append(
                 {
                     "id": c.id,

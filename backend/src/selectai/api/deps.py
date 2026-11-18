@@ -84,11 +84,12 @@ async def build_tool_context(
 ) -> ToolContext:
     """The context a turn's tools run in: the connection, the role's policy and the catalog it may see.
 
-    Raises UnknownConnection when the connection doesn't exist or the role has no access to it.
+    Raises UnknownConnection when the connection doesn't exist, and NoAccess when neither the user nor their role
+    has access to it.
     """
     async with app_state.session_factory() as session:
         connection = await get_connection(session, connection_id)
-        policy = await get_policy(session, user.role, connection_id)
+        policy = await get_policy(session, user.id, user.role, connection_id)
         catalog = await load_catalog(session, connection_id, policy)
     query = QueryContext(
         user_id=user.id,

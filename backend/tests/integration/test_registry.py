@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from sqlalchemy import func, select
 
@@ -29,7 +31,7 @@ async def test_seed_twice_gives_two_connections_and_four_access_rows(db):
 
 async def test_staff_policy_on_plant_db_is_open(db):
     await seed_connections(db, get_settings())
-    policy = await get_policy(db, "staff", "plant_db")
+    policy = await get_policy(db, uuid.uuid4(), "staff", "plant_db")
     assert policy.allowed_tables is None
     assert policy.denied_columns == frozenset()
     assert policy.scan_limit == 5_000_000
@@ -51,13 +53,13 @@ async def test_unknown_connection_raises(db):
     with pytest.raises(UnknownConnection):
         await get_connection(db, "sales_db")
     with pytest.raises(UnknownConnection):
-        await get_policy(db, "staff", "sales_db")
+        await get_policy(db, uuid.uuid4(), "staff", "sales_db")
 
 
 async def test_set_scan_limit(db):
     await seed_connections(db, get_settings())
     await set_scan_limit(db, "admin", "plant_db", 50_000)
-    assert (await get_policy(db, "admin", "plant_db")).scan_limit == 50_000
-    assert (await get_policy(db, "staff", "plant_db")).scan_limit == 5_000_000
+    assert (await get_policy(db, uuid.uuid4(), "admin", "plant_db")).scan_limit == 50_000
+    assert (await get_policy(db, uuid.uuid4(), "staff", "plant_db")).scan_limit == 5_000_000
     with pytest.raises(UnknownConnection):
         await set_scan_limit(db, "admin", "sales_db", 50_000)
