@@ -259,6 +259,18 @@ class ConversationStore:
             str(result_id): [c["name"] for c in columns] for result_id, columns in rows
         }
 
+    async def tables_used(self, conversation_id: uuid.UUID) -> set[str]:
+        """Every table read by this conversation's queries that ran and produced a result."""
+        async with self.session_factory() as session:
+            runs = await session.scalars(
+                select(QueryRun.tables).where(
+                    QueryRun.conversation_id == conversation_id,
+                    QueryRun.status == "ok",
+                    QueryRun.result_id.is_not(None),
+                )
+            )
+        return {table for tables in runs for table in tables}
+
     async def query_details(self, result_id: str) -> dict[str, Any] | None:
         """The query behind a result, for the answer card. None when no query_runs row has that result_id."""
         try:
