@@ -4,12 +4,13 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from selectai.appdb.accounts import ROLES
-from selectai.appdb.models import Connection, ConnectionAccess, UserScanLimit
+from selectai.appdb.models import Connection, ConnectionAccess, User, UserScanLimit
 from selectai.config import Settings
 from selectai.connections.crypto import decrypt_url, encrypt_url
 
@@ -18,6 +19,10 @@ TARGETS = [
     ("plant_db", "PLANT_DB", "plant_db_ro_url"),
     ("quality_db", "QUALITY_DB", "quality_db_ro_url"),
 ]
+
+# Scan-limit ceilings, and a user's own limit, stay within these bounds.
+MIN_SCAN_LIMIT = 1_000
+MAX_SCAN_LIMIT = 1_000_000_000
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,36 @@ class UnknownConnection(LookupError):
 
 class NoAccess(UnknownConnection):
     """Neither the user nor their role has an access row on the connection."""
+
+
+class AccessIn(BaseModel):
+    """An access row as an admin sets it: for exactly one of a role or a user."""
+
+    connection_id: str
+    role: Literal["admin", "staff"] | None = None
+    user_id: uuid.UUID | None = None
+    allowed_tables: list[str] | None  # None means all tables
+    denied_columns: list[str]  # "table.column"
+    scan_limit: int = Field(ge=MIN_SCAN_LIMIT, le=MAX_SCAN_LIMIT)  # the ceiling
+
+    @model_validator(mode="after")
+    def _role_or_user(self) -> "AccessIn":
+        if (self.role is None) == (self.user_id is None):
+            raise ValueError("Give either a role or a user.")
+        return self
+
+
+class AccessRow(BaseModel):
+    id: int
+    connection_id: str
+    role: str | None
+    user_id: uuid.UUID | None
+    user_email: str | None
+    allowed_tables: list[str] | None
+    denied_columns: list[str]
+    scan_limit: int
+
+
 
 
 async def seed_connections(session: AsyncSession, settings: Settings) -> None:
@@ -130,6 +165,75 @@ async def set_scan_limit(session: AsyncSession, role: str, connection_id: str, r
     if result.rowcount == 0:
         raise UnknownConnection(f"no access for role {role!r} on connection {connection_id!r}")
     await session.commit()
+
+
+async def list_access(session: AsyncSession, connection_id: str) -> list[AccessRow]:
+    """The connection's access rows: role rows first, then user rows by email."""
+    rows = await session.execute(
+        _with_email()
+        .where(ConnectionAccess.connection_id == connection_id)
+        .order_by(ConnectionAccess.user_id.is_not(None), ConnectionAccess.role, User.email)
+    )
+    return [_access_view(access, email) for access, email in rows]
+
+
+async def upsert_access(session: AsyncSession, row: AccessIn) -> AccessRow:
+    """Create the role's or the user's row on the connection, or replace it.
+
+    Raises UnknownConnection for an unknown connection and LookupError for an unknown user.
+    """
+    await _connection_row(session, row.connection_id)
+    if row.user_id is not None and await session.get(User, row.user_id) is None:
+        raise LookupError(f"no user with id {row.user_id}")
+    values = row.model_dump(include={"allowed_tables", "denied_columns", "scan_limit"})
+    stmt = insert(ConnectionAccess).values(
+        connection_id=row.connection_id, role=row.role, user_id=row.user_id, **values
+    )
+    if row.role is not None:
+        stmt = stmt.on_conflict_do_update(index_elements=["role", "connection_id"], set_=values)
+    else:
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["user_id", "connection_id"], index_where=ConnectionAccess.user_id.is_not(None), set_=values
+        )
+    access_id = await session.scalar(stmt.returning(ConnectionAccess.id))
+    await session.commit()
+    access, email = (
+        await session.execute(
+            _with_email().where(ConnectionAccess.id == access_id).execution_options(populate_existing=True)
+        )
+    ).one()
+    return _access_view(access, email)
+
+
+async def delete_access(session: AsyncSession, access_id: int) -> None:
+    """Delete a user's row, so their role's row applies again.
+
+    Raises LookupError for an unknown row, and ValueError for a role row: those can only be restricted.
+    """
+    access = await session.get(ConnectionAccess, access_id)
+    if access is None:
+        raise LookupError(f"no access row {access_id}")
+    if access.user_id is None:
+        raise ValueError("Role rows can't be deleted; restrict them instead.")
+    await session.delete(access)
+    await session.commit()
+
+
+def _with_email():
+    return select(ConnectionAccess, User.email).outerjoin(User, User.id == ConnectionAccess.user_id)
+
+
+def _access_view(access: ConnectionAccess, email: str | None) -> AccessRow:
+    return AccessRow(
+        id=access.id,
+        connection_id=access.connection_id,
+        role=access.role,
+        user_id=access.user_id,
+        user_email=email,
+        allowed_tables=access.allowed_tables,
+        denied_columns=access.denied_columns,
+        scan_limit=access.scan_limit,
+    )
 
 
 async def _access_row(session: AsyncSession, user_id: uuid.UUID, role: str, connection_id: str) -> ConnectionAccess:

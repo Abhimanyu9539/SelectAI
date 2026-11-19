@@ -35,14 +35,19 @@ def filter_catalog(c: Catalog, policy: AccessPolicy) -> Catalog:
         return col
 
     tables = [
-        replace(t, columns=[visible_column(col) for col in t.columns
-                            if f"{t.name}.{col.name}" not in policy.denied_columns])
-        for t in c.tables if table_allowed(t.name)
+        replace(
+            t, columns=[visible_column(col) for col in t.columns if f"{t.name}.{col.name}" not in policy.denied_columns]
+        )
+        for t in c.tables
+        if table_allowed(t.name)
     ]
     glossary = []
     for entry in c.glossary:
-        meanings = [m for m in entry.meanings
-                    if all(table_allowed(t) for t in m.tables) and not policy.denied_columns & set(m.columns)]
+        meanings = [
+            m
+            for m in entry.meanings
+            if all(table_allowed(t) for t in m.tables) and not policy.denied_columns & set(m.columns)
+        ]
         if meanings:
             glossary.append(replace(entry, meanings=meanings))
     return Catalog(c.connection, tables, glossary)
@@ -53,8 +58,10 @@ async def load_catalog(session: AsyncSession, connection_id: str, policy: Access
     connection = await get_connection(session, connection_id)
 
     columns = await session.scalars(
-        select(SchemaColumn).join(SchemaTable, SchemaColumn.table_id == SchemaTable.id)
-        .where(SchemaTable.connection_id == connection_id).order_by(SchemaColumn.ordinal)
+        select(SchemaColumn)
+        .join(SchemaTable, SchemaColumn.table_id == SchemaTable.id)
+        .where(SchemaTable.connection_id == connection_id)
+        .order_by(SchemaColumn.ordinal)
     )
     by_table: dict[int, list[ColumnInfo]] = defaultdict(list)
     for col in columns:
@@ -69,11 +76,25 @@ async def load_catalog(session: AsyncSession, connection_id: str, policy: Access
     return filter_catalog(Catalog(connection, tables, await load_glossary(session, connection_id)), policy)
 
 
+async def unknown_names(session: AsyncSession, connection_id: str, tables: list[str], columns: list[str]) -> list[str]:
+    """The tables, then the "table.column" names, that aren't in the connection's synced schema, in the order given."""
+    rows = await session.execute(
+        select(SchemaTable.name, SchemaColumn.name)
+        .outerjoin(SchemaColumn, SchemaColumn.table_id == SchemaTable.id)
+        .where(SchemaTable.connection_id == connection_id)
+    )
+    known_tables, known_columns = set(), set()
+    for table, column in rows:
+        known_tables.add(table)
+        if column is not None:
+            known_columns.add(f"{table}.{column}")
+    return [t for t in tables if t not in known_tables] + [c for c in columns if c not in known_columns]
+
+
 def render_catalog_text(c: Catalog) -> str:
     """One line per table, sorted by name: `- coils (~17,280 rows): <description>`."""
     return "\n".join(
-        f"- {t.name} (~{t.row_count_estimate:,} rows): {t.description}"
-        for t in sorted(c.tables, key=lambda t: t.name)
+        f"- {t.name} (~{t.row_count_estimate:,} rows): {t.description}" for t in sorted(c.tables, key=lambda t: t.name)
     )
 
 

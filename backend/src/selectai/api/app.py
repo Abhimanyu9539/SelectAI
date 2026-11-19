@@ -14,7 +14,7 @@ from selectai.agent.events import EventBus
 from selectai.agent.gateway import make_client
 from selectai.agent.loop import Agent
 from selectai.agent.store import ConversationStore
-from selectai.api.routes import auth, connections, conversations, events, results, users
+from selectai.api.routes import access, auth, connections, conversations, events, results, users
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import Settings, get_settings
 from selectai.observability.tracing import setup_tracing
@@ -81,4 +81,5 @@ def create_app(
     app.include_router(results.router)
     app.include_router(connections.router)
     app.include_router(users.router)
+    app.include_router(access.router)
     return app
