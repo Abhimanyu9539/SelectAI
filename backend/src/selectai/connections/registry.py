@@ -124,11 +124,7 @@ async def get_policy(session: AsyncSession, user_id: uuid.UUID, role: str, conne
     The row's scan_limit is the ceiling: the user's own limit, when they picked one, applies up to it.
     """
     row = await _access_row(session, user_id, role, connection_id)
-    own_limit = await session.scalar(
-        select(UserScanLimit.scan_limit).where(
-            UserScanLimit.user_id == user_id, UserScanLimit.connection_id == connection_id
-        )
-    )
+    own_limit = await get_user_scan_limit(session, user_id, connection_id)
     scan_limit = row.scan_limit if own_limit is None else min(own_limit, row.scan_limit)
     allowed = None if row.allowed_tables is None else frozenset(row.allowed_tables)
     return AccessPolicy(allowed, frozenset(row.denied_columns), scan_limit)
@@ -137,6 +133,15 @@ async def get_policy(session: AsyncSession, user_id: uuid.UUID, role: str, conne
 async def get_ceiling(session: AsyncSession, user_id: uuid.UUID, role: str, connection_id: str) -> int:
     """The highest scan limit the user may pick. Raises NoAccess without an access row."""
     return (await _access_row(session, user_id, role, connection_id)).scan_limit
+
+
+async def get_user_scan_limit(session: AsyncSession, user_id: uuid.UUID, connection_id: str) -> int | None:
+    """The limit the user picked on the connection, or None when they haven't picked one."""
+    return await session.scalar(
+        select(UserScanLimit.scan_limit).where(
+            UserScanLimit.user_id == user_id, UserScanLimit.connection_id == connection_id
+        )
+    )
 
 
 async def set_user_scan_limit(
