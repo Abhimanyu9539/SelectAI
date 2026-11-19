@@ -1,5 +1,6 @@
 """The target databases the app can query, and what each role or user may see in them."""
 
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Literal
@@ -34,6 +35,7 @@ class ConnectionInfo:
     engine: str
     dialect: Literal["postgres"]
     rows_per_second: float | None
+    status: str = "ok"  # or "disabled"
 
 
 @dataclass(frozen=True)
@@ -79,8 +81,6 @@ class AccessRow(BaseModel):
     scan_limit: int
 
 
-
-
 async def seed_connections(session: AsyncSession, settings: Settings) -> None:
     """Upsert both connections, and open access for admin and staff on each. Safe to run again."""
     key = settings.fernet_key.get_secret_value()
@@ -106,12 +106,65 @@ async def seed_connections(session: AsyncSession, settings: Settings) -> None:
 
 async def get_connection(session: AsyncSession, id: str) -> ConnectionInfo:
     row = await _connection_row(session, id)
-    return ConnectionInfo(row.id, row.name, row.engine, row.dialect, row.rows_per_second)
+    return ConnectionInfo(row.id, row.name, row.engine, row.dialect, row.rows_per_second, row.status)
 
 
 async def list_connections(session: AsyncSession) -> list[ConnectionInfo]:
     rows = await session.scalars(select(Connection).order_by(Connection.id))
-    return [ConnectionInfo(r.id, r.name, r.engine, r.dialect, r.rows_per_second) for r in rows]
+    return [ConnectionInfo(r.id, r.name, r.engine, r.dialect, r.rows_per_second, r.status) for r in rows]
+
+
+async def create_connection(session: AsyncSession, name: str, engine: str, url: str, settings: Settings) -> str:
+    """Store a new connection, open to admins only: staff get nothing until an admin grants it. Returns its id.
+
+    The id is the name in lower case with each run of other characters turned into "_", and a number added
+    when that id is taken.
+    """
+    base = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "connection"
+    id, n = base, 1
+    while await session.get(Connection, id) is not None:
+        n += 1
+        id = f"{base}_{n}"
+    session.add(
+        Connection(
+            id=id,
+            name=name,
+            engine=engine,
+            dialect="postgres",
+            encrypted_url=encrypt_url(url, settings.fernet_key.get_secret_value()),
+        )
+    )
+    session.add(
+        ConnectionAccess(
+            role="admin",
+            connection_id=id,
+            allowed_tables=None,
+            denied_columns=[],
+            scan_limit=settings.default_scan_limit,
+        )
+    )
+    await session.commit()
+    return id
+
+
+async def update_connection(
+    session: AsyncSession,
+    id: str,
+    settings: Settings,
+    *,
+    name: str | None = None,
+    url: str | None = None,
+    status: Literal["ok", "disabled"] | None = None,
+) -> None:
+    """Change what is given. Raises UnknownConnection for an unknown id."""
+    row = await _connection_row(session, id)
+    if name is not None:
+        row.name = name
+    if url is not None:
+        row.encrypted_url = encrypt_url(url, settings.fernet_key.get_secret_value())
+    if status is not None:
+        row.status = status
+    await session.commit()
 
 
 async def get_target_url(session: AsyncSession, id: str, fernet_key: str) -> str:

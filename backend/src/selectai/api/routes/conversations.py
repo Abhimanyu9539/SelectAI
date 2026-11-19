@@ -31,6 +31,7 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 UNKNOWN_CONNECTION = "That database isn't available."
 NO_ACCESS = "You don't have access to this database."
+TURNED_OFF = "This database is turned off."
 BUSY = "Select AI is still working on this conversation."
 NOT_WAITING = "This conversation isn't waiting for a reply."
 
@@ -51,6 +52,8 @@ async def create_conversation(body: NewConversation, request: Request, user: Sig
     state = request.app.state
     # Built before the conversation exists, so an unknown connection leaves nothing behind.
     tctx = await _tool_context(state, user, body.connection_id, None)
+    if tctx.query.connection.status == "disabled":
+        raise HTTPException(409, TURNED_OFF)
     cid = await state.store.create(user.id, body.connection_id, body.question)
     tctx = ToolContext(replace(tctx.query, conversation_id=cid), tctx.service)
     await state.agent.start_turn(cid, body.question, tctx, today_for(state.settings), first=True)

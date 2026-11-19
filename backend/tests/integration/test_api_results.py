@@ -5,6 +5,7 @@ import io
 import uuid
 from datetime import date
 from decimal import Decimal
+from unittest.mock import ANY
 
 import pytest
 import redis.asyncio as aioredis
@@ -179,6 +180,8 @@ async def test_connections_list_both_with_suggestions(api, setup):
             "status": "ok",
             "table_count": 10,
             "suggestions": PLANT_SUGGESTIONS,
+            "last_synced_at": ANY,
+            "rows_per_second": None,
         },
         {
             "id": "quality_db",
@@ -187,6 +190,8 @@ async def test_connections_list_both_with_suggestions(api, setup):
             "status": "ok",
             "table_count": 0,  # setup syncs PLANT_DB only
             "suggestions": QUALITY_SUGGESTIONS,
+            "last_synced_at": None,
+            "rows_per_second": None,
         },
     ]
 
