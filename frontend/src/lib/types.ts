@@ -9,6 +9,12 @@ export type User = {
   role: Role;
 };
 
+/** A user as admins see them, from GET /api/users. */
+export type ManagedUser = User & {
+  is_active: boolean;
+  created_at: string;
+};
+
 /** One database's scan limit for the signed-in user. my_limit is null when they haven't picked one. */
 export type ScanLimit = {
   connection_id: string;
