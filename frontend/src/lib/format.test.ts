@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { timeAgo } from "./format";
+import { duration, timeAgo } from "./format";
 
 const NOW = new Date("2026-12-20T12:00:00Z");
 
@@ -46,5 +46,20 @@ describe("timeAgo", () => {
     expect(timeAgo(before(45 * DAY), NOW)).toBe("last month");
     expect(timeAgo(before(100 * DAY), NOW)).toBe("3 months ago");
     expect(timeAgo(before(400 * DAY), NOW)).toBe("last year");
+  });
+});
+
+describe("duration", () => {
+  it("shows seconds under a minute", () => {
+    expect(duration(30)).toBe("30 s");
+  });
+
+  it("shows whole minutes as minutes", () => {
+    expect(duration(60)).toBe("1 min");
+    expect(duration(300)).toBe("5 min");
+  });
+
+  it("keeps seconds when they aren't whole minutes", () => {
+    expect(duration(90)).toBe("90 s");
   });
 });

@@ -9,6 +9,26 @@ export type User = {
   role: Role;
 };
 
+/** One database's scan limit for the signed-in user. my_limit is null when they haven't picked one. */
+export type ScanLimit = {
+  connection_id: string;
+  name: string;
+  ceiling: number;
+  my_limit: number | null;
+  effective: number;
+};
+
+/** GET and PUT /api/settings/guardrails. */
+export type Guardrails = {
+  fixed: {
+    row_cap: number;
+    normal_timeout_s: number;
+    approved_timeout_s: number;
+    preview_rows: number;
+  };
+  connections: ScanLimit[];
+};
+
 export type Connection = {
   id: string;
   name: string;

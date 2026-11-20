@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/ask", label: "Ask" },
   { href: "/history", label: "History" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function TopBar() {
@@ -52,7 +53,7 @@ function SignedInBar({ pathname }: { pathname: string }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap outline-none sm:px-4 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-lg px-2 py-2 text-sm font-medium whitespace-nowrap outline-none sm:px-4 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
                 active && "bg-slate-800 text-white",
               )}
             >
@@ -63,7 +64,9 @@ function SignedInBar({ pathname }: { pathname: string }) {
         {me.data && (
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <span className="hidden max-w-48 truncate text-sm text-white sm:inline">{me.data.name}</span>
-            <Badge variant={me.data.role === "admin" ? "default" : "secondary"}>{me.data.role}</Badge>
+            <Badge variant={me.data.role === "admin" ? "default" : "secondary"} className="hidden sm:inline-flex">
+              {me.data.role}
+            </Badge>
             <Button
               variant="ghost"
               size="sm"

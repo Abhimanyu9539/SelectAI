@@ -5,6 +5,11 @@ export function engineName(engine: string): string {
   return ENGINE_NAMES[engine] ?? engine;
 }
 
+/** A time limit in words: 30 -> "30 s", 300 -> "5 min". */
+export function duration(seconds: number): string {
+  return seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
+}
+
 const RELATIVE = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 /** How long ago an ISO time was, in words: "just now", "2 hours ago", "yesterday", "last week". */
