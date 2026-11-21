@@ -1,9 +1,10 @@
 """Conversations in the app database: their status, the messages sent to Claude, and the events shown on the page."""
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import case, delete, func, null, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -27,6 +28,7 @@ class ConversationRow:
     answer: dict[str, Any] | None
     error: str | None
     search_doc: str
+    overrides: dict[str, Any]  # turn number (as text) -> what the user changed on that answer
     created_at: datetime
     updated_at: datetime
 
@@ -150,6 +152,66 @@ class ConversationStore:
                 .order_by(AgentStep.seq)
             )
         return [StoredEvent(seq, type, payload) for seq, type, payload in rows]
+
+    async def turn_answer(self, conversation_id: uuid.UUID, turn: int) -> dict[str, Any] | None:
+        """The turn's latest answer.completed payload. None when the turn has no answer."""
+        async with self.session_factory() as session:
+            return await session.scalar(
+                select(AgentStep.payload)
+                .where(
+                    AgentStep.conversation_id == conversation_id,
+                    AgentStep.turn == turn,
+                    AgentStep.event_type == "answer.completed",
+                )
+                .order_by(AgentStep.seq.desc())
+                .limit(1)
+            )
+
+    async def answered_turns(self, conversation_id: uuid.UUID) -> list[dict[str, Any]]:
+        """The answered turns in order, as {"turn", "question", "answer"}. "answer" is the answer.completed payload."""
+        async with self.session_factory() as session:
+            rows = await session.execute(
+                select(AgentStep.turn, AgentStep.event_type, AgentStep.payload)
+                .where(
+                    AgentStep.conversation_id == conversation_id,
+                    AgentStep.event_type.in_(("turn.started", "answer.completed")),
+                )
+                .order_by(AgentStep.seq)
+            )
+        questions: dict[int, str] = {}
+        answers: dict[int, dict[str, Any]] = {}
+        for turn, event_type, payload in rows:
+            if event_type == "turn.started":
+                questions[turn] = payload["question"]
+            else:
+                answers[turn] = payload
+        return [{"turn": turn, "question": questions[turn], "answer": answer} for turn, answer in answers.items()]
+
+    async def set_override(
+        self,
+        conversation_id: uuid.UUID,
+        turn: int,
+        key: Literal["chart", "result_id", "sql", "sql_edited"],
+        value: Any,
+    ) -> None:
+        """Save one thing the user changed on a turn's answer."""
+        await self._edit_overrides(conversation_id, turn, lambda o: {**o, key: value})
+
+    async def clear_override(self, conversation_id: uuid.UUID, turn: int, keys: list[str]) -> None:
+        """Go back to the answer's own value for these keys."""
+        await self._edit_overrides(conversation_id, turn, lambda o: {k: v for k, v in o.items() if k not in keys})
+
+    async def _edit_overrides(
+        self, conversation_id: uuid.UUID, turn: int, edit: Callable[[dict[str, Any]], dict[str, Any]]
+    ) -> None:
+        """Change one turn's overrides, with the row locked so that edits made at once don't undo each other."""
+        async with self.session_factory() as session:
+            conversation = await session.get(Conversation, conversation_id, with_for_update=True)
+            if conversation is None:  # deleted while this request ran
+                return
+            changed = edit(conversation.overrides.get(str(turn), {}))
+            conversation.overrides = {**conversation.overrides, str(turn): changed}
+            await session.commit()
 
     async def pause(
         self, conversation_id: uuid.UUID, status: str, pending: dict[str, Any]

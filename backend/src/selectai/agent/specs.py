@@ -94,13 +94,19 @@ def validate_answer(text: str, results: dict[str, list[str]]) -> AnswerSpec:
 
     if answer.chart is not None:
         columns = results[answer.result_id]
-        missing = [name for name in dict.fromkeys(_chart_columns(answer.chart)) if name not in columns]
-        if missing:
+        problems = chart_problems(answer.chart, columns)
+        if problems:
             raise AnswerInvalid(
-                f"The chart names columns that aren't in result {answer.result_id}: {', '.join(missing)}. "
+                f"The chart doesn't fit result {answer.result_id}. {' '.join(problems)} "
                 f"Its columns are: {', '.join(columns)}."
             )
     return answer
+
+
+def chart_problems(chart: ChartSpec, columns: list[str]) -> list[str]:
+    """One message for each column the chart names that isn't in the result's columns. Empty means the chart fits."""
+    missing = [name for name in dict.fromkeys(_chart_columns(chart)) if name not in columns]
+    return [f"Column '{name}' isn't in this result." for name in missing]
 
 
 def _chart_columns(chart: ChartSpec) -> list[str]:

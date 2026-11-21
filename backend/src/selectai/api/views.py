@@ -27,7 +27,13 @@ def conversation_detail(
         "status": row.status,
         "turn": row.turn,
         "error": row.error,
+        "overrides": row.overrides,
         "events": [
             {"seq": e.seq, "type": e.type, "payload": e.payload} for e in events
         ],
     }
+
+
+def current_result_id(row: ConversationRow, turn: int, turn_answer: dict[str, Any]) -> str | None:
+    """The result a turn shows now: the one from the user's SQL edit, or else the answer's own."""
+    return row.overrides.get(str(turn), {}).get("result_id") or turn_answer["result_id"]

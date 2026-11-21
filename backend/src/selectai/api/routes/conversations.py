@@ -1,4 +1,4 @@
-"""Conversations: ask, follow up, reply to a pause, and list, read or delete them.
+"""Conversations: ask, follow up, reply to a pause, change an answer's chart, and list, read or delete them.
 
 Every endpoint checks ownership. Another user's conversation gives 404, so its existence isn't revealed.
 The quick part of a turn runs before the reply, and the rest runs in the background (see _in_background).
@@ -14,7 +14,8 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, StringConstraints
 
 from selectai.agent.loop import ResumeInvalid, ResumeReply
-from selectai.agent.store import ConversationBusy
+from selectai.agent.specs import ChartSpec, chart_problems
+from selectai.agent.store import ConversationBusy, ConversationRow
 from selectai.agent.tools import ToolContext
 from selectai.api.deps import (
     CurrentUser,
@@ -24,7 +25,7 @@ from selectai.api.deps import (
     today_for,
 )
 from selectai.api.redact import redact_for
-from selectai.api.views import conversation_detail, conversation_summary
+from selectai.api.views import conversation_detail, conversation_summary, current_result_id
 from selectai.connections.registry import NoAccess, UnknownConnection
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -34,6 +35,7 @@ NO_ACCESS = "You don't have access to this database."
 TURNED_OFF = "This database is turned off."
 BUSY = "Select AI is still working on this conversation."
 NOT_WAITING = "This conversation isn't waiting for a reply."
+NO_ANSWER = "Answer not found."
 
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
@@ -113,6 +115,38 @@ async def delete_conversation(conversation_id: uuid.UUID, request: Request, user
     state = request.app.state
     row = await owned_conversation(state, user, conversation_id)
     await state.store.delete(row.id)
+
+
+@router.put("/{conversation_id}/turns/{turn}/chart")
+async def save_chart(
+    conversation_id: uuid.UUID, turn: int, chart: ChartSpec, request: Request, user: SignedIn
+) -> dict[str, ChartSpec]:
+    store = request.app.state.store
+    row, turn_answer = await _answered_turn(request.app.state, user, conversation_id, turn)
+    results = await store.results_for(row.id)
+    problems = chart_problems(chart, results.get(current_result_id(row, turn, turn_answer), []))
+    if problems:
+        raise HTTPException(422, " ".join(problems))
+    await store.set_override(row.id, turn, "chart", chart.model_dump(mode="json"))
+    return {"chart": chart}
+
+
+@router.delete("/{conversation_id}/turns/{turn}/chart", status_code=204)
+async def reset_chart(conversation_id: uuid.UUID, turn: int, request: Request, user: SignedIn) -> None:
+    """Reset to Select AI's pick."""
+    row, _ = await _answered_turn(request.app.state, user, conversation_id, turn)
+    await request.app.state.store.clear_override(row.id, turn, ["chart"])
+
+
+async def _answered_turn(
+    state, user: CurrentUser, conversation_id: uuid.UUID, turn: int
+) -> tuple[ConversationRow, dict[str, Any]]:
+    """The user's conversation and the turn's answer.completed payload. 404 if either is missing."""
+    row = await owned_conversation(state, user, conversation_id)
+    turn_answer = await state.store.turn_answer(row.id, turn)
+    if turn_answer is None:
+        raise HTTPException(404, NO_ANSWER)
+    return row, turn_answer
 
 
 async def _tool_context(state, user: CurrentUser, connection_id: str, conversation_id: uuid.UUID | None) -> ToolContext:
