@@ -44,6 +44,33 @@ export type Connection = {
   suggestions: string[];
 };
 
+/** A connection as admins see it: GET /api/connections adds these two for them. */
+export type AdminConnection = Connection & {
+  last_synced_at: string | null;
+  rows_per_second: number | null;
+};
+
+/** One table of GET /api/connections/{id}/schema. */
+export type SchemaTable = {
+  name: string;
+  columns: string[];
+};
+
+/** What a role, or one user, may see on a connection. Exactly one of role and user_id is set. */
+export type AccessRow = {
+  id: number;
+  connection_id: string;
+  role: Role | null;
+  user_id: string | null;
+  user_email: string | null;
+  /** null means all tables. */
+  allowed_tables: string[] | null;
+  /** "table.column" */
+  denied_columns: string[];
+  /** The ceiling: a user's own limit can't go above it. */
+  scan_limit: number;
+};
+
 export type ConversationStatus =
   | "running"
   | "awaiting_clarification"
