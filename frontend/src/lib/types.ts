@@ -1,5 +1,7 @@
 // The shapes the backend sends. Field names match the API's JSON exactly.
 
+import type { TurnOverride } from "./overrides";
+
 export type Role = "admin" | "staff";
 
 export type User = {
@@ -99,6 +101,8 @@ export type ConversationDetail = {
   status: ConversationStatus;
   turn: number;
   error: string | null;
+  /** What the user changed on each answer, by turn number. */
+  overrides: Record<string, TurnOverride>;
   events: StreamEvent[];
 };
 

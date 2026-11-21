@@ -254,3 +254,14 @@ describe("kpiShowsWholeResult", () => {
     expect(kpiShowsWholeResult(other, oneCell)).toBe(false);
   });
 });
+
+describe("chartSpecToOption with a spec that doesn't fit the result", () => {
+  it.each([
+    ["no x", { x: null }],
+    ["no y", { y: [] }],
+    ["a missing column", { split_by: "mill" }],
+    ["a y that isn't a number", { y: [{ column: "production_date", label: "Day", style: "solid" as const }] }],
+  ])("returns null for %s", (_, change) => {
+    expect(chartSpecToOption(spec(change), daily)).toBeNull();
+  });
+});

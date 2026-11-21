@@ -3,6 +3,7 @@
 
 import type { BarSeriesOption, EChartsOption, LineSeriesOption } from "echarts";
 
+import { specProblems } from "./chartSettings";
 import type { ChartSpec, HighlightSpec, QueryResult, ResultValue, SeriesSpec } from "./types";
 
 // Categorical colours in a fixed order, checked for colour-blind readers (the dataviz reference palette).
@@ -28,15 +29,15 @@ export function kpiShowsWholeResult(spec: ChartSpec | null, result: QueryResult)
 type Row = ResultValue[];
 type Plotted = { name: string; y: SeriesSpec; group: ResultValue; rows: Row[] };
 
-/** The ECharts option for a line, bar or area chart; null for a kpi or a table, which aren't charts. */
+/** The ECharts option for a line, bar or area chart; null for a kpi or a table, or a spec that doesn't fit the result. */
 export function chartSpecToOption(spec: ChartSpec, result: QueryResult): EChartsOption | null {
-  if (spec.type === "kpi" || spec.type === "table") {
+  if (spec.type === "kpi" || spec.type === "table" || specProblems(spec, result.columns).length > 0) {
     return null;
   }
   const index = (name: string | null) => (name === null ? -1 : result.columns.findIndex((c) => c.name === name));
   const xi = index(spec.x);
-  const xType = result.columns[xi]?.type;
-  const xOf = (row: Row) => (xi < 0 ? String(result.rows.indexOf(row) + 1) : row[xi]);
+  const xType = result.columns[xi].type;
+  const xOf = (row: Row) => row[xi];
 
   // One series per y column, or per y column and split value, in the order the values first appear.
   const si = index(spec.split_by);
