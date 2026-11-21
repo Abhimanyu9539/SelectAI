@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Database, RotateCcw } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Database, RotateCcw, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
+import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { ChartView } from "@/components/ChartView";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
@@ -21,9 +22,15 @@ import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch, useResult } from "@/lib/api";
 import type { TurnView } from "@/lib/events";
 import { kpiShowsWholeResult } from "@/lib/chart";
+import { defaultSpecFor } from "@/lib/chartSettings";
 import { engineName } from "@/lib/format";
-import type { ChartSpec, Connection, ConversationDetail } from "@/lib/types";
+import { effectiveChart } from "@/lib/overrides";
+import type { ChartSpec, Connection, ConversationDetail, ResultColumn } from "@/lib/types";
 import { useConversationStream } from "@/lib/useConversationStream";
+import { cn } from "@/lib/utils";
+
+/** The chart open in the settings panel, with the changes that aren't saved yet. */
+type EditedChart = { turn: number; spec: ChartSpec; columns: ResultColumn[] };
 
 export default function ConversationPage() {
   // The id is only known per request, so the page shell prerenders this fallback.
@@ -50,6 +57,8 @@ function Conversation({ id }: { id: string }) {
     queryFn: () => apiFetch<Connection[]>("/connections"),
   });
   const { view, reconnect } = useConversationStream(id);
+  const queryClient = useQueryClient();
+  const [edited, setEdited] = useState<EditedChart | null>(null);
 
   const followUp = useMutation({
     mutationFn: (question: string) =>
@@ -78,6 +87,17 @@ function Conversation({ id }: { id: string }) {
     followUp.mutate(question, { onSuccess: onSent, onError: () => setSentAt(null) });
   }
 
+  async function saveChart(turn: number, spec: ChartSpec) {
+    await apiFetch(`/conversations/${id}/turns/${turn}/chart`, { method: "PUT", body: JSON.stringify(spec) });
+    await queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+  }
+
+  async function resetChart({ turn, columns }: EditedChart, pick: ChartSpec | null) {
+    await apiFetch(`/conversations/${id}/turns/${turn}/chart`, { method: "DELETE" });
+    await queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+    setEdited(pick && { turn, columns, spec: pick });
+  }
+
   if (detail.error instanceof ApiError && detail.error.status === 404) {
     return (
       <main className="mx-auto w-full max-w-3xl px-6 py-14">
@@ -99,6 +119,7 @@ function Conversation({ id }: { id: string }) {
   const latest = view.turns.findLast((t) => t.answer);
   const lastTurn = view.turns.at(-1);
   const canSend = view.status === "answered" || view.status === "failed";
+  const pick = view.turns.find((t) => t.turn === edited?.turn)?.answer?.answer.chart ?? null;
 
   return (
     // Fills the window under the 4rem top bar: the top bar and the title stay in sight, only the turns scroll.
@@ -128,6 +149,7 @@ function Conversation({ id }: { id: string }) {
             {view.turns.length === 0 && <p className="text-muted-foreground">Loading the conversation…</p>}
             {view.turns.map((turn) => {
               const last = turn === lastTurn;
+              const editing = edited?.turn === turn.turn;
               // The latest turn fills the space between the title and the follow-up box, so its question can
               // reach the top before the answer is in.
               return (
@@ -138,6 +160,9 @@ function Conversation({ id }: { id: string }) {
                 >
                   <Turn
                     turn={turn}
+                    chart={editing ? edited.spec : effectiveChart(turn.answer?.answer, detail.data?.overrides[turn.turn])}
+                    settingsOpen={editing}
+                    onSettings={(spec, columns) => setEdited(editing ? null : { turn: turn.turn, spec, columns })}
                     conversationId={id}
                     engine={engine}
                     reconnect={reconnect}
@@ -181,15 +206,36 @@ function Conversation({ id }: { id: string }) {
           </div>
 
           {/* Stays in sight while the turns scroll. Never taller than the space under the title bar, or the
-              end of the scroll would push it up; on a short screen it scrolls inside instead. */}
-          <aside className="space-y-3 lg:sticky lg:top-8 lg:max-h-[calc(100dvh-13rem)] lg:self-start lg:overflow-y-auto">
-            {latest?.answer && (
+              end of the scroll would push it up; on a short screen it scrolls inside instead.
+              On a narrow screen the chart settings are a sheet over the bottom half, so the chart stays in sight. */}
+          <aside
+            className={cn(
+              "space-y-3 lg:sticky lg:top-8 lg:max-h-[calc(100dvh-13rem)] lg:self-start lg:overflow-y-auto",
+              edited && "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:max-h-[50dvh] max-lg:overflow-y-auto",
+            )}
+          >
+            {edited ? (
+              <ChartSettingsPanel
+                key={edited.turn}
+                spec={edited.spec}
+                columns={edited.columns}
+                pick={pick}
+                onChange={(spec) => setEdited({ ...edited, spec })}
+                onSave={(spec) => saveChart(edited.turn, spec)}
+                onReset={() => resetChart(edited, pick)}
+                onClose={() => setEdited(null)}
+              />
+            ) : (
               <>
-                <QueryDetails database={database} engine={engine} query={latest.answer.query} steps={latest.steps.length} />
-                <TablesUsed tables={latest.answer.answer.tables_used} />
+                {latest?.answer && (
+                  <>
+                    <QueryDetails database={database} engine={engine} query={latest.answer.query} steps={latest.steps.length} />
+                    <TablesUsed tables={latest.answer.answer.tables_used} />
+                  </>
+                )}
+                <Guardrails />
               </>
             )}
-            <Guardrails />
           </aside>
         </div>
       </div>
@@ -201,6 +247,32 @@ function Conversation({ id }: { id: string }) {
 function AnswerChart({ resultId, spec }: { resultId: string; spec: ChartSpec }) {
   const result = useResult(resultId);
   return result.data ? <ChartView spec={spec} result={result.data} /> : null;
+}
+
+/** Opens the chart's settings, once the rows are in. An answer without a chart starts from a default one. */
+function ChartSettingsButton({
+  resultId,
+  chart,
+  open,
+  onClick,
+}: {
+  resultId: string;
+  chart: ChartSpec | null;
+  open: boolean;
+  onClick: (spec: ChartSpec, columns: ResultColumn[]) => void;
+}) {
+  const result = useResult(resultId);
+  if (!result.data || result.data.rows.length === 0) {
+    return null;
+  }
+  const { columns } = result.data;
+  const spec = chart ?? defaultSpecFor(columns);
+  return spec ? (
+    <Button variant="outline" aria-expanded={open} onClick={() => onClick(spec, columns)}>
+      <SlidersHorizontal aria-hidden data-icon="inline-start" />
+      Chart settings
+    </Button>
+  ) : null;
 }
 
 /** The rows as a table, unless the big number above is the only value. It still says if they're loading or expired. */
@@ -221,6 +293,9 @@ function AnswerActions({ resultId }: { resultId: string }) {
 
 function Turn({
   turn,
+  chart,
+  settingsOpen,
+  onSettings,
   conversationId,
   engine,
   reconnect,
@@ -228,6 +303,10 @@ function Turn({
   onAskAgain,
 }: {
   turn: TurnView;
+  /** The chart to show: with the open panel's changes, or as saved, or as Select AI picked it. */
+  chart: ChartSpec | null;
+  settingsOpen: boolean;
+  onSettings: (spec: ChartSpec, columns: ResultColumn[]) => void;
   conversationId: string;
   engine: string;
   reconnect: () => void;
@@ -250,10 +329,11 @@ function Turn({
         {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
         {turn.approval && <GoAheadCard conversationId={conversationId} request={turn.approval} reconnect={reconnect} />}
         {turn.answerText && <p className="leading-7 whitespace-pre-wrap">{turn.answerText}</p>}
-        {turn.answer?.result_id && turn.answer.answer.chart && (
-          <AnswerChart resultId={turn.answer.result_id} spec={turn.answer.answer.chart} />
+        {turn.answer?.result_id && chart && <AnswerChart resultId={turn.answer.result_id} spec={chart} />}
+        {turn.answer?.result_id && (
+          <ChartSettingsButton resultId={turn.answer.result_id} chart={chart} open={settingsOpen} onClick={onSettings} />
         )}
-        {turn.answer?.result_id && <AnswerTable resultId={turn.answer.result_id} chart={turn.answer.answer.chart} />}
+        {turn.answer?.result_id && <AnswerTable resultId={turn.answer.result_id} chart={chart} />}
         {turn.answer && <SqlPanel query={turn.answer.query} engine={engine} />}
         {turn.answer?.result_id && <AnswerActions resultId={turn.answer.result_id} />}
         {turn.error && (
