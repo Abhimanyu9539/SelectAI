@@ -102,3 +102,42 @@ def test_a_pause_case_with_a_reply_loads(tmp_path):
 """,
     )
     assert load_cases(path).cases[0].pause_reply.decision == "run"
+
+
+# Phase 2: chart cases.
+
+
+def test_a_chart_case_loads(tmp_path):
+    path = write(
+        tmp_path,
+        """
+  - id: plant-c01
+    category: chart_edit
+    grade: chart
+    question: "Show the total actual output for each of the last 14 days."
+    then: ["Make it a bar chart."]
+    expect_chart: {type: bar}
+""",
+    )
+    case = load_cases(path).cases[0]
+    assert case.then == ["Make it a bar chart."]
+    assert (case.expect_chart.type, case.expect_chart.same_result) == ("bar", True)
+
+
+@pytest.mark.parametrize(
+    "present, missing",
+    [('then: ["Make it a bar chart."]', "expect_chart"), ("expect_chart: {type: bar}", "then")],
+)
+def test_a_chart_case_needs_a_follow_up_and_an_expected_chart(tmp_path, present, missing):
+    path = write(
+        tmp_path,
+        f"""
+  - id: plant-c01
+    category: chart_edit
+    grade: chart
+    question: "Show the total actual output for each of the last 14 days."
+    {present}
+""",
+    )
+    with pytest.raises(ValueError, match=f"plant-c01.*{missing}"):
+        load_cases(path)

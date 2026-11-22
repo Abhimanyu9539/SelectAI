@@ -117,3 +117,58 @@ async def test_a_missing_pause_fails(eval_env):
     )
     r = await run_case(env, case)
     assert (r.passed, r.reason) == (False, "expected a clarify")
+
+
+# Phase 2: follow-ups, chart cases and whether pauses were right.
+
+
+def chart_case(*then: str, chart_type: str = "bar") -> EvalCase:
+    return EvalCase(
+        id="test-c01",
+        category="chart_edit",
+        question="Which mills are there?",
+        then=list(then),
+        grade="chart",
+        expect_chart={"type": chart_type},
+    )
+
+
+def chart_answer(chart_type: str):
+    chart = {**GOOD_ANSWER["chart"], "type": chart_type, "x": "mill_code", "y": [], "highlight": None}
+    return answer_with_last_result({**GOOD_ANSWER, "chart": chart})
+
+
+async def test_a_chart_case_asks_its_follow_ups_and_grades_the_last_answer(eval_env):
+    env = await eval_env([*run_reference_script(), chart_answer("line"), chart_answer("bar")])
+    r = await run_case(env, chart_case("Make it a line chart.", "No, bars."))
+    assert (r.passed, r.reason, r.pause_ok) == (True, "ok", None)
+    assert r.model_calls == 4
+    assert r.cost_usd > 0
+
+
+async def test_a_chart_case_fails_on_the_wrong_type(eval_env):
+    env = await eval_env([*run_reference_script(), chart_answer("line")])
+    r = await run_case(env, chart_case("Make it a bar chart."))
+    assert (r.passed, r.reason) == (False, "chart type line != bar")
+
+
+async def test_a_follow_up_that_pauses_fails_and_counts_as_a_wrong_pause(eval_env):
+    env = await eval_env([*run_reference_script(), CLARIFY])
+    r = await run_case(env, chart_case("Make it a bar chart."))
+    assert (r.passed, r.reason, r.pause_ok) == (False, "unexpected clarify", False)
+
+
+async def test_pause_ok_says_if_the_expected_pause_happened(eval_env):
+    paused = result_case(REFERENCE, expect_pause="clarify", pause_reply=ResumeReply(choice="Slab rejections"))
+
+    env = await eval_env([CLARIFY, *run_reference_script()])
+    assert (await run_case(env, paused)).pause_ok is True
+
+    env = await eval_env(run_reference_script())
+    assert (await run_case(env, paused)).pause_ok is False  # it should have asked
+
+    env = await eval_env([CLARIFY])
+    assert (await run_case(env, result_case(REFERENCE))).pause_ok is False  # it shouldn't have asked
+
+    env = await eval_env(run_reference_script())
+    assert (await run_case(env, result_case(REFERENCE))).pause_ok is None

@@ -919,3 +919,21 @@ cases:
       SELECT COUNT(*) AS defects
       FROM defects d JOIN inspections i ON i.inspection_id = d.inspection_id
       WHERE d.length_mm > 5000 AND i.inspection_date >= DATE '{today}' - 90 AND i.inspection_date < DATE '{today}'
+  - id: quality-c01
+    category: chart_edit
+    grade: chart
+    question: "Show the tonnes dispatched per day for the last 14 days."
+    then: ["Switch to a bar chart."]
+    expect_chart: {type: bar}
+  - id: quality-c02
+    category: chart_edit
+    grade: chart
+    question: "How many coils were rejected at inspection in the last 30 days, by mill?"
+    then: ["Show it as a line chart."]
+    expect_chart: {type: line}
+  - id: quality-c03
+    category: chart_edit
+    grade: chart
+    question: "Show the number of complaints by customer segment for the last 90 days."
+    then: ["Show only the table."]
+    expect_chart: {type: table}

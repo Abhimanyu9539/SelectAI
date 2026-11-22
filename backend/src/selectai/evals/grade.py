@@ -6,6 +6,8 @@ Column names and column order never matter. Row order matters only for an ordere
 from collections import Counter
 from dataclasses import dataclass
 
+from selectai.agent.specs import AnswerSpec
+from selectai.evals.format import ExpectChart
 from selectai.query.results import JsonValue, QueryResult
 
 
@@ -75,3 +77,15 @@ def grade_no_data(actual: QueryResult | None) -> Grade:
     if actual is None or all(v is None or v == 0 for row in actual.rows for v in row):
         return Grade(True, "ok")
     return Grade(False, "expected no data")
+
+
+def grade_chart(answer: AnswerSpec, previous_result_id: str | None, expect: ExpectChart) -> Grade:
+    """Passes on the expected chart type, for the result of the answer before it. No chart counts as a table."""
+    actual = answer.chart.type if answer.chart else "none"
+    if actual != expect.type and not (actual == "none" and expect.type == "table"):
+        return Grade(False, f"chart type {actual} != {expect.type}")
+    if answer.result_id is None:
+        return Grade(False, "the answer has no result")
+    if expect.same_result and answer.result_id != previous_result_id:
+        return Grade(False, "the answer is for another result")
+    return Grade(True, "ok")

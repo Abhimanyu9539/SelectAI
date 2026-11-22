@@ -2,14 +2,16 @@
                                 [--only id1,id2] [--limit N] [--references-only]
 
 Asks the agent every question in evals/questions/<connection>.yaml, one at a time, and grades each answer against
-the case's reference SQL. Writes evals/reports/<YYYYMMDD-HHMM>-<connection>.json, prints a table, and exits 1 when
-accuracy is under the 80% gate. --references-only runs only the reference SQL, which costs nothing.
+the case's reference SQL, or the chart its follow-up asks for. Writes
+evals/reports/<YYYYMMDD-HHMM>-<connection>.json, prints a table, and exits 1 when accuracy is under the 80% gate.
+--references-only runs only the reference SQL, which costs nothing.
 """
 
 import argparse
 import asyncio
 import json
 import secrets
+import statistics
 import sys
 import time
 import uuid
@@ -33,7 +35,7 @@ from selectai.catalog.catalog import load_catalog
 from selectai.config import REPO_ROOT, Settings, get_settings
 from selectai.connections.registry import get_connection, get_policy
 from selectai.evals.format import EvalCase, load_cases
-from selectai.evals.grade import Grade, grade_no_data, grade_result
+from selectai.evals.grade import Grade, grade_chart, grade_no_data, grade_result
 from selectai.query.dispatch import InlineDispatcher, run_query
 from selectai.query.results import QueryResult
 from selectai.query.runner import QueryFailed, QueryTimeout
@@ -57,6 +59,7 @@ class CaseResult:
     duration_s: float
     cost_usd: float
     model_calls: int
+    pause_ok: bool | None = None  # None: no pause was expected, and none happened
 
 
 @dataclass
@@ -73,11 +76,14 @@ class Env:
 def summarize(results: list[CaseResult]) -> dict:
     total_cost = sum(r.cost_usd for r in results)
     categories = dict.fromkeys(r.category for r in results)  # in the order they first appear
+    pauses = [r.pause_ok for r in results if r.pause_ok is not None]
     return {
         **_counts(results),
         "by_category": {c: _counts([r for r in results if r.category == c]) for c in categories},
         "total_cost_usd": round(total_cost, 6),
         "avg_cost_usd": round(total_cost / len(results), 6) if results else 0.0,
+        "median_latency_s": statistics.median(r.duration_s for r in results) if results else 0.0,
+        "pause_correct": {"total": len(pauses), "correct": sum(pauses)},
     }
 
 
@@ -155,8 +161,9 @@ async def run_case(env: Env, case: EvalCase) -> CaseResult:
     store = env.agent.store
     cid = await store.create(env.query.user_id, env.query.connection.id, case.question)
     turns: list[TurnResult] = []
+    pauses: list[str] = []
     try:
-        grade = await _ask(env, case, cid, expected, turns)
+        grade = await _ask(env, case, cid, expected, turns, pauses)
     except ResumeInvalid as e:  # the case's pause_reply doesn't fit what the agent asked
         grade = Grade(False, f"pause_reply doesn't fit: {e}")
 
@@ -170,6 +177,7 @@ async def run_case(env: Env, case: EvalCase) -> CaseResult:
         duration_s=round(time.monotonic() - start, 2),
         cost_usd=round(sum(t.usage.cost_usd(env.agent.settings) for t in turns), 6),
         model_calls=model_calls,
+        pause_ok=pauses == [case.expect_pause] if case.expect_pause or pauses else None,
     )
 
 
@@ -179,26 +187,41 @@ async def _ask(
     cid: uuid.UUID,
     expected: QueryResult | None,
     turns: list[TurnResult],
+    pauses: list[str],
 ) -> Grade:
-    """Ask the question, give the case's reply to the pause it expects, and grade the answer. Each turn goes in turns."""
+    """Ask the question, give the case's reply to the pause it expects, ask its follow-ups, and grade the last answer.
+
+    Each turn goes in turns, and the kind of each pause in pauses.
+    """
     tctx = ToolContext(replace(env.query, conversation_id=cid), env.service)
     turn = await env.agent.first_turn(cid, case.question, tctx, env.today)
     turns.append(turn)
     if turn.status == "paused":
-        kind = await _pause_kind(env, cid)
-        if kind != case.expect_pause:
-            return Grade(False, f"unexpected {kind}")
+        pauses.append(await _pause_kind(env, cid))
+        if pauses != [case.expect_pause]:
+            return Grade(False, f"unexpected {pauses[-1]}")
         if case.grade == "pause_only":
             return Grade(True, "ok")
         turn = await env.agent.resume(cid, case.pause_reply, tctx)
         turns.append(turn)
-        if turn.status == "paused":
-            return Grade(False, f"unexpected {await _pause_kind(env, cid)}")
     elif case.expect_pause and turn.status == "answered":
         return Grade(False, f"expected a {case.expect_pause}")
 
+    previous_result_id = None
+    for question in case.then:
+        if turn.status != "answered":
+            break
+        previous_result_id = turn.answer.result_id
+        turn = await env.agent.follow_up(cid, question, tctx, env.today)
+        turns.append(turn)
+
+    if turn.status == "paused":
+        pauses.append(await _pause_kind(env, cid))
+        return Grade(False, f"unexpected {pauses[-1]}")
     if turn.status == "failed":
         return Grade(False, turn.error)
+    if case.grade == "chart":
+        return grade_chart(turn.answer, previous_result_id, case.expect_chart)
     actual = await env.results.get(turn.answer.result_id) if turn.answer.result_id else None
     if case.grade == "no_data":
         return grade_no_data(actual)
@@ -244,7 +267,9 @@ def _report(connection: str, results: list[CaseResult]) -> int:
 
     print(
         f"\naccuracy {summary['accuracy']:.0%} ({summary['passed']}/{summary['total']}), "
-        f"cost ${summary['total_cost_usd']:.2f} (${summary['avg_cost_usd']:.4f} a case)"
+        f"cost ${summary['total_cost_usd']:.2f} (${summary['avg_cost_usd']:.4f} a case), "
+        f"median {summary['median_latency_s']:.1f} s, "
+        f"pauses right {summary['pause_correct']['correct']}/{summary['pause_correct']['total']}"
     )
     for category, counts in summary["by_category"].items():
         print(f"  {category:<12} {counts['passed']}/{counts['total']}")

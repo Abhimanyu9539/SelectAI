@@ -948,3 +948,21 @@ cases:
       WHERE location LIKE 'Coil yard%'
         AND event_time >= DATE '{today}' - 14 AND event_time < DATE '{today}'
       GROUP BY location
+  - id: plant-c01
+    category: chart_edit
+    grade: chart
+    question: "Show the total actual output for each of the last 14 days."
+    then: ["Make it a bar chart."]
+    expect_chart: {type: bar}
+  - id: plant-c02
+    category: chart_edit
+    grade: chart
+    question: "Show total downtime minutes by mill for the last 7 days."
+    then: ["Show that as a table only."]
+    expect_chart: {type: table}
+  - id: plant-c03
+    category: chart_edit
+    grade: chart
+    question: "Show daily output for the last 14 days."
+    then: ["Make it an area chart titled Output trend."]
+    expect_chart: {type: area}

@@ -60,3 +60,20 @@ def test_default_today_is_the_day_after_the_build(tmp_path):
         json.dumps({"profile": "small", "end_date": "2026-12-19"}), encoding="utf-8"
     )
     assert default_today(path) == date(2026, 12, 20)
+
+
+# Phase 2: latency and pauses.
+
+
+def timed(duration_s, pause_ok=None):
+    return CaseResult("a", "chart_edit", True, "ok", duration_s, 0.10, 3, pause_ok=pause_ok)
+
+
+def test_summarize_gives_the_median_latency():
+    assert summarize([timed(10), timed(1), timed(3)])["median_latency_s"] == 3
+    assert summarize([])["median_latency_s"] == 0.0
+
+
+def test_summarize_counts_only_the_cases_where_a_pause_mattered():
+    s = summarize([timed(1, True), timed(1, True), timed(1, False), timed(1, None)])
+    assert s["pause_correct"] == {"total": 3, "correct": 2}

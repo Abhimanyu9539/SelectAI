@@ -9,6 +9,13 @@ from pydantic import BaseModel
 from selectai.agent.loop import ResumeReply
 
 
+class ExpectChart(BaseModel):
+    """What a chart change asked in words should give. "table" also accepts an answer without a chart."""
+
+    type: Literal["line", "bar", "area", "table", "kpi"]
+    same_result: bool = True
+
+
 class EvalCase(BaseModel):
     id: str
     question: str
@@ -17,7 +24,9 @@ class EvalCase(BaseModel):
     ordered: bool = False
     expect_pause: Literal["clarify", "approval"] | None = None
     pause_reply: ResumeReply | None = None
-    grade: Literal["result", "pause_only", "no_data"] = "result"
+    then: list[str] = []  # follow-up questions, asked in order; only the last answer is graded
+    expect_chart: ExpectChart | None = None
+    grade: Literal["result", "pause_only", "no_data", "chart"] = "result"
 
 
 class EvalFile(BaseModel):
@@ -41,4 +50,7 @@ def load_cases(path: Path) -> EvalFile:
             raise ValueError(
                 f"{case.id}: a case that expects a pause needs pause_reply"
             )
+        if case.grade == "chart" and not (case.expect_chart and case.then):
+            missing = "then" if case.expect_chart else "expect_chart"
+            raise ValueError(f"{case.id}: a chart case needs {missing}")
     return eval_file
