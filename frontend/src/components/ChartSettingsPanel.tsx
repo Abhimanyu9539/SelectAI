@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartArea, ChartColumn, ChartLine, Hash, Table2, X } from "lucide-react";
+import { ArrowUp, ChartArea, ChartColumn, ChartLine, Hash, LoaderCircle, Table2, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ export function ChartSettingsPanel({
   spec,
   columns,
   pick,
+  describe,
   onChange,
   onSave,
   onReset,
@@ -42,6 +43,8 @@ export function ChartSettingsPanel({
   columns: ResultColumn[];
   /** The chart Select AI picked, or null when it picked none. */
   pick: ChartSpec | null;
+  /** Asks Select AI for the change in words. Left out when this chart isn't the one it would change. */
+  describe?: Describe;
   onChange: (spec: ChartSpec) => void;
   onSave: (spec: ChartSpec) => Promise<void>;
   onReset: () => Promise<void>;
@@ -72,6 +75,8 @@ export function ChartSettingsPanel({
           <X aria-hidden />
         </Button>
       </div>
+
+      {describe && <DescribeChange {...describe} />}
 
       <form onSubmit={save} className="space-y-4">
         <fieldset>
@@ -163,6 +168,44 @@ export function ChartSettingsPanel({
         </p>
       </form>
     </section>
+  );
+}
+
+type Describe = { pending: boolean; error: string | null; onSend: (change: string) => void };
+
+/** The change in words, sent as a follow-up question. The new chart comes as a new answer. */
+function DescribeChange({ pending, error, onSend }: Describe) {
+  const [text, setText] = useState("");
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend(text.trim());
+      }}
+    >
+      <label htmlFor="describe-change" className="font-medium">
+        Describe a change
+      </label>
+      <div className="mt-1.5 flex gap-2">
+        <Input
+          id="describe-change"
+          value={text}
+          maxLength={2000}
+          placeholder="Make it a bar chart"
+          onChange={(event) => setText(event.target.value)}
+          className="h-9"
+        />
+        <Button type="submit" size="icon-lg" disabled={pending || text.trim() === ""} aria-label={pending ? "Sending" : "Send"}>
+          {pending ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : <ArrowUp aria-hidden />}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-1.5 text-destructive">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 

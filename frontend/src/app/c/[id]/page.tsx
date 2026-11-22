@@ -220,6 +220,16 @@ function Conversation({ id }: { id: string }) {
                 spec={edited.spec}
                 columns={edited.columns}
                 pick={pick}
+                // A follow-up changes the latest answer's chart, so an older answer's panel doesn't offer it.
+                describe={
+                  canSend && edited.turn === latest?.turn
+                    ? {
+                        pending: sending,
+                        error: followUp.error?.message ?? null,
+                        onSend: (question) => send(question, () => setEdited(null)),
+                      }
+                    : undefined
+                }
                 onChange={(spec) => setEdited({ ...edited, spec })}
                 onSave={(spec) => saveChart(edited.turn, spec)}
                 onReset={() => resetChart(edited, pick)}

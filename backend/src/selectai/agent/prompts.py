@@ -38,7 +38,7 @@ format:
 help; put a highlight on the most notable point with a short note, and say in reason why you chose the type
    - follow_ups: three follow-up questions the user might ask next
    - tables_used: the tables the SQL read
-8. If the user asks to change the chart in words, return a new answer for the same result_id without running SQL.
+8. If the user asks to change the chart, return a new answer for the same result_id without calling any tool.
 9. If the user cancels a large query, answer briefly that nothing was run, with result_id and chart set to null.
 """
 
