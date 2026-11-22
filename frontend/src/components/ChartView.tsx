@@ -5,8 +5,9 @@ import { GridComponent, LegendComponent, MarkPointComponent, TitleComponent, Too
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import ReactEChartsCore from "echarts-for-react/lib/core";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
+import { ChartActions } from "@/components/ChartActions";
 import { chartSpecToOption } from "@/lib/chart";
 import type { ChartSpec, QueryResult } from "@/lib/types";
 
@@ -22,8 +23,10 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-/** The chart Select AI picked: a big number for a kpi, nothing for a table (it's shown already), else ECharts. */
+/** The chart Select AI picked: a big number for a kpi, nothing for a table (it's shown already), else ECharts
+ *  with its image buttons. */
 export function ChartView({ spec, result }: { spec: ChartSpec; result: QueryResult }) {
+  const chart = useRef<ReactEChartsCore>(null);
   // The canvas can't read CSS, so it gets the page's font by name.
   const [fontFamily] = useState(() =>
     typeof document === "undefined" ? undefined : getComputedStyle(document.body).fontFamily,
@@ -40,9 +43,12 @@ export function ChartView({ spec, result }: { spec: ChartSpec; result: QueryResu
     return null;
   }
   return (
-    <figure role="img" aria-label={`${spec.title}. The rows are in the table below.`} className="overflow-hidden rounded-xl border p-4">
-      <ReactEChartsCore echarts={echarts} option={option} notMerge style={{ height: 320 }} />
-    </figure>
+    <div className="space-y-2">
+      <ChartActions getInstance={() => chart.current?.getEchartsInstance()} title={spec.title} />
+      <figure role="img" aria-label={`${spec.title}. The rows are in the table below.`} className="overflow-hidden rounded-xl border p-4">
+        <ReactEChartsCore ref={chart} echarts={echarts} option={option} notMerge style={{ height: 320 }} />
+      </figure>
+    </div>
   );
 }
 
