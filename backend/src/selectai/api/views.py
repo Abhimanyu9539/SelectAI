@@ -43,7 +43,7 @@ def shared_turn(row: ConversationRow, turn: dict[str, Any], query: dict[str, Any
         "question": turn["question"],
         "answer": answer["answer"],
         "result_id": current_result_id(row, turn["turn"], turn["answer"]),
-        "chart": changed.get("chart") or answer["chart"],
+        "chart": current_chart(row, turn["turn"], turn["answer"]),
         "sql_edited": changed.get("sql_edited", False),
         "query": query,
     }
@@ -52,3 +52,8 @@ def shared_turn(row: ConversationRow, turn: dict[str, Any], query: dict[str, Any
 def current_result_id(row: ConversationRow, turn: int, turn_answer: dict[str, Any]) -> str | None:
     """The result a turn shows now: the one from the user's SQL edit, or else the answer's own."""
     return row.overrides.get(str(turn), {}).get("result_id") or turn_answer["result_id"]
+
+
+def current_chart(row: ConversationRow, turn: int, turn_answer: dict[str, Any]) -> dict[str, Any] | None:
+    """The chart a turn shows now: the one the user saved, or else Select AI's pick."""
+    return row.overrides.get(str(turn), {}).get("chart") or turn_answer["answer"]["chart"]
