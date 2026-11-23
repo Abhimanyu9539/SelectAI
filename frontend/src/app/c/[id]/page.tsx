@@ -15,6 +15,7 @@ import { GoAheadCard } from "@/components/GoAheadCard";
 import { LogoMark } from "@/components/LogoMark";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
 import { ResultTable } from "@/components/ResultTable";
+import { ShareDialog } from "@/components/ShareDialog";
 import { SqlPanel } from "@/components/SqlPanel";
 import { StepChips } from "@/components/StepChips";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -132,12 +133,15 @@ function Conversation({ id }: { id: string }) {
               {view.turns.length} {view.turns.length === 1 ? "question" : "questions"}
             </p>
           </div>
-          {database && (
-            <span className="flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
-              <Database aria-hidden className="size-4" />
-              {[database, engine, "read-only"].filter(Boolean).join(" · ")}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {database && (
+              <span className="flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
+                <Database aria-hidden className="size-4" />
+                {[database, engine, "read-only"].filter(Boolean).join(" · ")}
+              </span>
+            )}
+            {latest && <ShareDialog conversationId={id} />}
+          </div>
         </div>
       </div>
 

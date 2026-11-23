@@ -162,6 +162,25 @@ export type QueryResult = {
   truncated: boolean;
 };
 
+/** One answered question of a shared conversation, with what the owner changed on it. */
+export type SharedTurn = {
+  turn: number;
+  question: string;
+  answer: string;
+  result_id: string | null;
+  chart: ChartSpec | null;
+  sql_edited: boolean;
+  query: QueryDetails | null;
+};
+
+/** GET /api/shared/{token}. */
+export type SharedConversation = {
+  title: string;
+  connection_name: string;
+  owner_name: string;
+  turns: SharedTurn[];
+};
+
 /** POST /api/conversations/{id}/resume: an option or a typed reply to a clarify, or a go-ahead decision. */
 export type ResumeReply = {
   choice?: string | null;

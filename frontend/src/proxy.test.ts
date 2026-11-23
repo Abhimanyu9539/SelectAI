@@ -11,6 +11,12 @@ describe("proxy", () => {
     expect(getRedirectUrl(response)).toBe("http://localhost:3000/login");
   });
 
+  it("adds the page to come back to, unless sign-in goes there anyway", () => {
+    const response = proxy(new NextRequest("http://localhost:3000/s/abc?x=1"));
+
+    expect(getRedirectUrl(response)).toBe("http://localhost:3000/login?next=%2Fs%2Fabc%3Fx%3D1");
+  });
+
   it("lets a request with the session cookie through", () => {
     const request = new NextRequest("http://localhost:3000/ask", {
       headers: { cookie: "selectai_session=abc" },

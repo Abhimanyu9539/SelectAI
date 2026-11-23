@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ApiError, apiFetch } from "@/lib/api";
+import { safeNextPath } from "@/lib/nextPath";
 import type { User } from "@/lib/types";
 
 export default function LoginPage() {
@@ -30,7 +31,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       });
       queryClient.setQueryData(["me"], user);
-      router.push("/ask");
+      router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")));
     } catch (err) {
       setError(signInError(err));
       setPending(false);

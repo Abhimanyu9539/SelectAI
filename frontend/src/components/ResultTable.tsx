@@ -10,7 +10,7 @@ import {
 import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
-import { ApiError, useResult } from "@/lib/api";
+import { ApiError, useResult, type ResultUrl } from "@/lib/api";
 import type { QueryResult, ResultColumn, ResultValue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -22,8 +22,8 @@ const helper = createColumnHelper<typeof features, ResultValue[]>();
 const initialState = { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } };
 
 /** The rows behind an answer, 25 to a page. */
-export function ResultTable({ resultId }: { resultId: string }) {
-  const result = useResult(resultId);
+export function ResultTable({ resultId, resultUrl }: { resultId: string; resultUrl?: ResultUrl }) {
+  const result = useResult(resultId, resultUrl);
 
   if (result.isPending) {
     return <p className="text-sm text-muted-foreground">Loading the result…</p>;

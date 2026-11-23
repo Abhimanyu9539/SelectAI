@@ -4,7 +4,13 @@ import { NextResponse, type NextRequest } from "next/server";
 // Only checks that the cookie exists; the API checks that it is valid.
 export function proxy(request: NextRequest) {
   if (!request.cookies.has("selectai_session")) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const login = new URL("/login", request.url);
+    const { pathname, search } = request.nextUrl;
+    // The page to come back to, such as a share link. Sign-in goes to /ask by itself.
+    if (pathname !== "/ask") {
+      login.searchParams.set("next", pathname + search);
+    }
+    return NextResponse.redirect(login);
   }
   return NextResponse.next();
 }

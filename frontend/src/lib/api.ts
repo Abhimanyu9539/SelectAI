@@ -51,10 +51,16 @@ export function useMe() {
   return useQuery({ queryKey: ["me"], queryFn: () => apiFetch<User>("/auth/me") });
 }
 
+/** Where the rows of a result are, as an API path. A share link has its own. */
+export type ResultUrl = (format: "json" | "csv") => string;
+
+/** For the results of the signed-in user's own questions. */
+export function ownResultUrl(resultId: string): ResultUrl {
+  return (format) => `/results/${resultId}?format=${format}`;
+}
+
 /** The rows behind an answer. The chart and the table share one fetch. */
-export function useResult(resultId: string) {
-  return useQuery({
-    queryKey: ["result", resultId],
-    queryFn: () => apiFetch<QueryResult>(`/results/${resultId}?format=json`),
-  });
+export function useResult(resultId: string, resultUrl: ResultUrl = ownResultUrl(resultId)) {
+  const url = resultUrl("json");
+  return useQuery({ queryKey: ["result", url], queryFn: () => apiFetch<QueryResult>(url) });
 }
