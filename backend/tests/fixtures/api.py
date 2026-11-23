@@ -151,3 +151,14 @@ async def wait_for(http, cid, *statuses):
             if r.json()["status"] in statuses:
                 return r
             await asyncio.sleep(0.05)
+
+
+async def poll_run(http, run_id) -> dict:
+    """GET an approved run every 100 ms until it has ended; fail after 10 s."""
+    async with asyncio.timeout(10):
+        while True:
+            r = await http.get(f"/query-runs/{run_id}")
+            assert r.status_code == 200, r.text
+            if r.json()["status"] != "running":
+                return r.json()
+            await asyncio.sleep(0.1)

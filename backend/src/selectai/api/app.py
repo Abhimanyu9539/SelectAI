@@ -4,6 +4,7 @@ Paths have no /api prefix: the Next.js app forwards /api/:path* here, so the bro
 """
 
 import asyncio
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -20,6 +21,7 @@ from selectai.api.routes import (
     connections,
     conversations,
     events,
+    queries,
     results,
     saved_queries,
     share,
@@ -76,6 +78,8 @@ def create_app(
         app.state.agent = agent
         # Background turns, held here so they aren't garbage-collected while they run.
         app.state.turns: set[asyncio.Task] = set()
+        # Approved direct runs that haven't ended yet: run_id -> the user who started it.
+        app.state.pending_runs: dict[uuid.UUID, uuid.UUID] = {}
         yield
         # A turn still running is cut off. Its conversation stays running until the next start fails it.
         turns = list(app.state.turns)
@@ -92,6 +96,7 @@ def create_app(
     app.include_router(results.router)
     app.include_router(share.router)
     app.include_router(saved_queries.router)
+    app.include_router(queries.router)
     app.include_router(connections.router)
     app.include_router(users.router)
     app.include_router(access.router)

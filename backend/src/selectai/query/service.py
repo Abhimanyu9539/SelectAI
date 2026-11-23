@@ -137,14 +137,20 @@ class QueryService:
         )
 
     async def run(
-        self, ctx: QueryContext, sql: str, *, run_id: uuid.UUID | None = None
+        self,
+        ctx: QueryContext,
+        sql: str,
+        *,
+        run_id: uuid.UUID | None = None,
+        always_ask: bool = False,
     ) -> RunOutcome:
         """Prepares the query again; never trusts an earlier check. Traced as query.run, without the SQL.
 
         The query_runs row gets `run_id` when given, so a caller can hand out the id before the run ends.
+        With `always_ask`, a query over the scan limit gives needs_approval even if it was approved before.
         """
         with traced("query.run", connection_id=ctx.connection.id) as span:
-            outcome = await self._run(ctx, sql, run_id)
+            outcome = await self._run(ctx, sql, run_id, always_ask)
             set_attributes(
                 span,
                 status=outcome.status,
@@ -155,7 +161,7 @@ class QueryService:
             return outcome
 
     async def _run(
-        self, ctx: QueryContext, sql: str, run_id: uuid.UUID | None
+        self, ctx: QueryContext, sql: str, run_id: uuid.UUID | None, always_ask: bool
     ) -> RunOutcome:
         try:
             prep = await self._prepare(ctx, sql)
@@ -181,7 +187,7 @@ class QueryService:
             "estimated_seconds": self._estimated_seconds(ctx, prep.estimate),
             "scan_limit": ctx.policy.scan_limit,
         }
-        if prep.needs_approval:
+        if prep.needs_approval or (always_ask and prep.over_limit):
             reason = _over_limit_reason(prep.estimate, ctx.policy.scan_limit)
             run_id = await self._insert_run(
                 ctx, sql, prep, run_id, status="needs_approval", error=reason

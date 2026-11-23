@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The proxy ends a request after 30 s by default. A query may run that long, plus its checks.
+  experimental: { proxyTimeout: 120_000 },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

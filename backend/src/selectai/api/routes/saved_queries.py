@@ -1,4 +1,4 @@
-"""Saved queries: keep an answer's question, query and chart. Only their owner can use them.
+"""Saved queries: keep an answer's question, query and chart, and run it again. Only their owner can use them.
 
 Another user's saved query gives 404, so its existence isn't revealed. Staff never get the SQL of their own.
 """
@@ -15,6 +15,7 @@ from selectai.agent.specs import ChartSpec, chart_problems
 from selectai.api.deps import CurrentUser, SignedIn, get_session, owned_conversation
 from selectai.api.redact import redact_for
 from selectai.api.routes.conversations import NO_ANSWER, Question
+from selectai.api.runs import RunView, approve_and_start, direct_run_context, run_view
 from selectai.api.views import current_chart, current_result_id
 from selectai.appdb.models import SavedQuery
 from selectai.appdb.saved_queries import (
@@ -114,6 +115,24 @@ async def change(saved_query_id: uuid.UUID, body: SavedQueryChange, user: Signed
 async def delete(saved_query_id: uuid.UUID, user: SignedIn, session: Session) -> None:
     saved = await _owned(session, user, saved_query_id)
     await delete_saved_query(session, saved.id)
+
+
+@router.post("/{saved_query_id}/run")
+async def run(saved_query_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> RunView:
+    """Run it now. The SQL and the user's access are checked again, as for any query."""
+    state = request.app.state
+    saved = await _owned(session, user, saved_query_id)
+    ctx = await direct_run_context(state, user, saved.connection_id, saved_query_id=saved.id)
+    return run_view(await state.query_service.run(ctx, saved.sql, always_ask=True))
+
+
+@router.post("/{saved_query_id}/approve", status_code=202)
+async def approve(saved_query_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> dict:
+    """Run it over the scan limit, in the background. The page polls GET /query-runs/{run_id}."""
+    state = request.app.state
+    saved = await _owned(session, user, saved_query_id)
+    ctx = await direct_run_context(state, user, saved.connection_id, saved_query_id=saved.id)
+    return {"run_id": await approve_and_start(state, ctx, saved.sql)}
 
 
 async def _owned(session: AsyncSession, user: CurrentUser, id: uuid.UUID) -> SavedQuery:
