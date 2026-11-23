@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from selectai.api.deps import SignedIn
 from selectai.appdb.models import QueryRun
-from selectai.query.results import to_csv
+from selectai.query.results import QueryResult, to_csv
 
 router = APIRouter(prefix="/results", tags=["results"])
 
@@ -30,6 +30,11 @@ async def get_result(
             select(QueryRun.user_id).where(QueryRun.result_id == result_id)
         )
     result = await state.results.get(str(result_id)) if owner == user.id else None
+    return result_response(result, format)
+
+
+def result_response(result: QueryResult | None, format: Literal["json", "csv"]) -> dict | Response:
+    """The rows as JSON or as a CSV download. 404 for a result that is gone or isn't the reader's."""
     if result is None:
         raise HTTPException(404, EXPIRED)
 

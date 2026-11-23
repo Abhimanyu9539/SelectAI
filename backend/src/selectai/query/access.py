@@ -1,4 +1,4 @@
-"""Table allow-list and denied columns."""
+"""Table allow-list and denied columns: for a query about to run, and for a viewer of someone else's answer."""
 
 from sqlglot import exp
 
@@ -46,6 +46,13 @@ def check_access(parsed: ParsedQuery, catalog: Catalog, policy: AccessPolicy) ->
         if not isinstance(star.parent, exp.Count):  # COUNT(*) reads no column values
             table = sorted(denied_by_table)[0]
             raise QueryRejected("select_star_denied", f"List the columns you need; some columns of {table} aren't available.")
+
+
+def can_see_tables(policy: AccessPolicy, tables: set[str]) -> bool:
+    """True if the policy allows every one of these tables and denies no column in any of them."""
+    allowed = policy.allowed_tables is None or tables <= policy.allowed_tables
+    with_denied_columns = {entry.lower().partition(".")[0] for entry in policy.denied_columns}
+    return allowed and tables.isdisjoint(with_denied_columns)
 
 
 def _unknown_table(name: str) -> QueryRejected:

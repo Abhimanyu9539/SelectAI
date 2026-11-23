@@ -1,10 +1,11 @@
-"""Conversations: ask, follow up, reply to a pause, change an answer's chart, and list, read or delete them.
+"""Conversations: ask, follow up, reply to a pause, change an answer's chart, and list, read, share or delete them.
 
 Every endpoint checks ownership. Another user's conversation gives 404, so its existence isn't revealed.
 The quick part of a turn runs before the reply, and the rest runs in the background (see _in_background).
 """
 
 import asyncio
+import secrets
 import uuid
 from collections.abc import Coroutine
 from dataclasses import replace
@@ -115,6 +116,25 @@ async def delete_conversation(conversation_id: uuid.UUID, request: Request, user
     state = request.app.state
     row = await owned_conversation(state, user, conversation_id)
     await state.store.delete(row.id)
+
+
+@router.post("/{conversation_id}/share")
+async def share(conversation_id: uuid.UUID, request: Request, user: SignedIn) -> dict[str, str]:
+    """Turn the share link on, or give the one that is on already. Signed-in users open it with GET /shared/{token}."""
+    state = request.app.state
+    row = await owned_conversation(state, user, conversation_id)
+    if row.share_token is None:
+        await state.store.set_share_token(row.id, secrets.token_urlsafe(16))
+        # Read back: with two clicks at once, the first one's token stays.
+        row = await owned_conversation(state, user, conversation_id)
+    return {"token": row.share_token, "path": f"/s/{row.share_token}"}
+
+
+@router.delete("/{conversation_id}/share", status_code=204)
+async def stop_sharing(conversation_id: uuid.UUID, request: Request, user: SignedIn) -> None:
+    state = request.app.state
+    row = await owned_conversation(state, user, conversation_id)
+    await state.store.set_share_token(row.id, None)
 
 
 @router.put("/{conversation_id}/turns/{turn}/chart")

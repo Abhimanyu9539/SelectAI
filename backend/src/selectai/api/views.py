@@ -1,4 +1,4 @@
-"""The shapes the conversation endpoints return."""
+"""The shapes the conversation and share endpoints return."""
 
 from typing import Any
 
@@ -31,6 +31,21 @@ def conversation_detail(
         "events": [
             {"seq": e.seq, "type": e.type, "payload": e.payload} for e in events
         ],
+    }
+
+
+def shared_turn(row: ConversationRow, turn: dict[str, Any], query: dict[str, Any] | None) -> dict[str, Any]:
+    """One of store.answered_turns as a share link shows it: with what the owner changed. Not yet redacted."""
+    changed = row.overrides.get(str(turn["turn"]), {})
+    answer = turn["answer"]["answer"]
+    return {
+        "turn": turn["turn"],
+        "question": turn["question"],
+        "answer": answer["answer"],
+        "result_id": current_result_id(row, turn["turn"], turn["answer"]),
+        "chart": changed.get("chart") or answer["chart"],
+        "sql_edited": changed.get("sql_edited", False),
+        "query": query,
     }
 
 

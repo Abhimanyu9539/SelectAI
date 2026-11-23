@@ -28,6 +28,7 @@ class ConversationRow:
     answer: dict[str, Any] | None
     error: str | None
     search_doc: str
+    share_token: str | None  # None while the conversation isn't shared
     overrides: dict[str, Any]  # turn number (as text) -> what the user changed on that answer
     created_at: datetime
     updated_at: datetime
@@ -264,6 +265,20 @@ class ConversationStore:
         async with self.session_factory() as session:
             conversation = await session.get(Conversation, conversation_id)
         return None if conversation is None else _row(conversation)
+
+    async def get_by_share_token(self, token: str) -> ConversationRow | None:
+        async with self.session_factory() as session:
+            conversation = await session.scalar(select(Conversation).where(Conversation.share_token == token))
+        return None if conversation is None else _row(conversation)
+
+    async def set_share_token(self, conversation_id: uuid.UUID, token: str | None) -> None:
+        """Turn the share link on, or off with None. A link that is already on keeps its token."""
+        change = update(Conversation).where(Conversation.id == conversation_id).values(share_token=token)
+        if token is not None:
+            change = change.where(Conversation.share_token.is_(None))
+        async with self.session_factory() as session:
+            await session.execute(change)
+            await session.commit()
 
     async def list_for_user(
         self,
