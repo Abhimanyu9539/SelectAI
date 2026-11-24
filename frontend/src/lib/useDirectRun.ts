@@ -7,8 +7,19 @@ import type { RunView } from "./types";
 /**
  * Runs a query without the agent. `view` is the latest run's; a failed one has its reason.
  * After needs_approval, `approve` runs it in the background and polls until it ends. `body` goes with both requests.
+ * `onDone` is for a run that gave a result: it still counts as running until that is through.
  */
-export function useDirectRun({ runUrl, approveUrl, body }: { runUrl: string; approveUrl: string; body?: object }) {
+export function useDirectRun({
+  runUrl,
+  approveUrl,
+  body,
+  onDone,
+}: {
+  runUrl: string;
+  approveUrl: string;
+  body?: object;
+  onDone?: () => Promise<void>;
+}) {
   const [view, setView] = useState<RunView | null>(null);
   // The number of the latest run. An older one, or one still going after a reset, is dropped. Leaving the page doesn't
   // drop it: Next.js keeps the page, so the result is there when the user comes back.
@@ -24,6 +35,9 @@ export function useDirectRun({ runUrl, approveUrl, body }: { runUrl: string; app
     let ended: RunView;
     try {
       ended = await work(wanted);
+      if (wanted() && ended.status === "ok") {
+        await onDone?.();
+      }
     } catch (e) {
       ended = failedRun(e instanceof Error ? e.message : "Something went wrong.");
     }

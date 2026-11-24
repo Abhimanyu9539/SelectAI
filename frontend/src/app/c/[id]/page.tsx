@@ -1,10 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Database, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Database, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 
 import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { ChartView } from "@/components/ChartView";
@@ -26,25 +25,28 @@ import type { TurnView } from "@/lib/events";
 import { kpiShowsWholeResult } from "@/lib/chart";
 import { defaultSpecFor } from "@/lib/chartSettings";
 import { engineName } from "@/lib/format";
-import { effectiveChart } from "@/lib/overrides";
-import type { ChartSpec, Connection, ConversationDetail, ResultColumn } from "@/lib/types";
+import { chartFor, effectiveResultId, isSqlEdited, type TurnOverride } from "@/lib/overrides";
+import type { AnswerSpec, ChartSpec, Connection, ConversationDetail, ResultColumn } from "@/lib/types";
 import { useConversationStream } from "@/lib/useConversationStream";
+import { useSubmit } from "@/lib/useSubmit";
 import { cn } from "@/lib/utils";
 
 /** The chart open in the settings panel, with the changes that aren't saved yet. */
 type EditedChart = { turn: number; spec: ChartSpec; columns: ResultColumn[] };
 
-export default function ConversationPage() {
+export default function ConversationPage({ params }: PageProps<"/c/[id]">) {
   // The id is only known per request, so the page shell prerenders this fallback.
   return (
     <Suspense fallback={<p className="px-6 py-10 text-muted-foreground">Loading the conversation…</p>}>
-      <ConversationById />
+      <ConversationById params={params} />
     </Suspense>
   );
 }
 
-function ConversationById() {
-  const { id } = useParams<{ id: string }>();
+function ConversationById({ params }: Pick<PageProps<"/c/[id]">, "params">) {
+  // Not useParams: it follows the address bar, so the page would lose its id, and an edited query still running, when
+  // the user goes elsewhere.
+  const { id } = use(params);
   // A fresh stream and view for each conversation.
   return <Conversation key={id} id={id} />;
 }
@@ -100,6 +102,17 @@ function Conversation({ id }: { id: string }) {
     setEdited(pick && { turn, columns, spec: pick });
   }
 
+  /** Shows a turn's new result, after its SQL was edited or put back. An open settings panel has the old columns. */
+  async function showNewResult(turn: number) {
+    setEdited((open) => (open?.turn === turn ? null : open));
+    await queryClient.invalidateQueries({ queryKey: ["conversation", id] });
+  }
+
+  async function backToGeneratedSql(turn: number) {
+    await apiFetch(`/conversations/${id}/turns/${turn}/result`, { method: "DELETE" });
+    await showNewResult(turn);
+  }
+
   if (detail.error instanceof ApiError && detail.error.status === 404) {
     return (
       <main className="mx-auto w-full max-w-3xl px-6 py-14">
@@ -121,7 +134,10 @@ function Conversation({ id }: { id: string }) {
   const latest = view.turns.findLast((t) => t.answer);
   const lastTurn = view.turns.at(-1);
   const canSend = view.status === "answered" || view.status === "failed";
-  const pick = view.turns.find((t) => t.turn === edited?.turn)?.answer?.answer.chart ?? null;
+  const overrides = detail.data?.overrides ?? {};
+  // What Reset in the settings panel goes back to: the chart without the user's own.
+  const editedAnswer = view.turns.find((t) => t.turn === edited?.turn)?.answer?.answer;
+  const pick = edited && chartFor(editedAnswer, { ...overrides[edited.turn], chart: undefined }, edited.columns);
 
   return (
     // Fills the window under the 4rem top bar: the top bar and the title stay in sight, only the turns scroll.
@@ -165,10 +181,13 @@ function Conversation({ id }: { id: string }) {
                 >
                   <Turn
                     turn={turn}
-                    chart={editing ? edited.spec : effectiveChart(turn.answer?.answer, detail.data?.overrides[turn.turn])}
-                    settingsOpen={editing}
+                    override={overrides[turn.turn]}
+                    openChart={editing ? edited.spec : null}
                     onSettings={(spec, columns) => setEdited(editing ? null : { turn: turn.turn, spec, columns })}
                     conversationId={id}
+                    connectionId={connectionId}
+                    onRan={() => showNewResult(turn.turn)}
+                    onBack={() => backToGeneratedSql(turn.turn)}
                     engine={engine}
                     reconnect={reconnect}
                     working={last && view.status === "running"}
@@ -225,9 +244,10 @@ function Conversation({ id }: { id: string }) {
                 spec={edited.spec}
                 columns={edited.columns}
                 pick={pick}
-                // A follow-up changes the latest answer's chart, so an older answer's panel doesn't offer it.
+                // A follow-up changes the chart of Select AI's latest result, so the panel of an older answer, or of
+                // edited SQL, doesn't offer it.
                 describe={
-                  canSend && edited.turn === latest?.turn
+                  canSend && edited.turn === latest?.turn && !isSqlEdited(overrides[edited.turn])
                     ? {
                         pending: sending,
                         error: followUp.error?.message ?? null,
@@ -244,8 +264,14 @@ function Conversation({ id }: { id: string }) {
               <>
                 {latest?.answer && (
                   <>
-                    <QueryDetails database={database} engine={engine} query={latest.answer.query} steps={latest.steps.length} />
-                    <TablesUsed tables={latest.answer.answer.tables_used} />
+                    {/* The run's numbers and tables are those of Select AI's SQL, so they go once it is edited. */}
+                    <QueryDetails
+                      database={database}
+                      engine={engine}
+                      query={isSqlEdited(overrides[latest.turn]) ? null : latest.answer.query}
+                      steps={latest.steps.length}
+                    />
+                    {!isSqlEdited(overrides[latest.turn]) && <TablesUsed tables={latest.answer.answer.tables_used} />}
                   </>
                 )}
                 <Guardrails />
@@ -258,42 +284,59 @@ function Conversation({ id }: { id: string }) {
   );
 }
 
-/** The chart, once the rows are in. The table below says if they're loading or have expired. */
-function AnswerChart({ resultId, spec }: { resultId: string; spec: ChartSpec }) {
-  const result = useResult(resultId);
-  return result.data ? <ChartView spec={spec} result={result.data} /> : null;
-}
-
-/** Opens the chart's settings, once the rows are in. An answer without a chart starts from a default one. */
-function ChartSettingsButton({
+/** The answer's chart, its settings button and its rows. While they load, or once they expire, the table says so. */
+function Result({
   resultId,
-  chart,
-  open,
-  onClick,
+  answer,
+  override,
+  openChart,
+  onSettings,
 }: {
   resultId: string;
-  chart: ChartSpec | null;
-  open: boolean;
-  onClick: (spec: ChartSpec, columns: ResultColumn[]) => void;
+  answer: AnswerSpec;
+  override: TurnOverride | undefined;
+  /** The chart with the open settings panel's changes, or null while the panel is closed. */
+  openChart: ChartSpec | null;
+  onSettings: (spec: ChartSpec, columns: ResultColumn[]) => void;
 }) {
-  const result = useResult(resultId);
-  if (!result.data || result.data.rows.length === 0) {
-    return null;
-  }
-  const { columns } = result.data;
-  const spec = chart ?? defaultSpecFor(columns);
-  return spec ? (
-    <Button variant="outline" aria-expanded={open} onClick={() => onClick(spec, columns)}>
-      <SlidersHorizontal aria-hidden data-icon="inline-start" />
-      Chart settings
-    </Button>
-  ) : null;
+  const { data } = useResult(resultId);
+  const chart = data ? (openChart ?? chartFor(answer, override, data.columns)) : null;
+  // An answer without a chart starts from a default one.
+  const settings = data && data.rows.length > 0 ? (chart ?? defaultSpecFor(data.columns)) : null;
+  return (
+    <>
+      {data && chart && <ChartView spec={chart} result={data} />}
+      {data && settings && (
+        <Button variant="outline" aria-expanded={openChart !== null} onClick={() => onSettings(settings, data.columns)}>
+          <SlidersHorizontal aria-hidden data-icon="inline-start" />
+          Chart settings
+        </Button>
+      )}
+      {/* Not when the big number above is the only value. */}
+      {!(data && kpiShowsWholeResult(chart, data)) && <ResultTable resultId={resultId} />}
+    </>
+  );
 }
 
-/** The rows as a table, unless the big number above is the only value. It still says if they're loading or expired. */
-function AnswerTable({ resultId, chart }: { resultId: string; chart: ChartSpec | null }) {
-  const result = useResult(resultId);
-  return result.data && kpiShowsWholeResult(chart, result.data) ? null : <ResultTable resultId={resultId} />;
+/** Says that the answer's text and its result come from different SQL, with the way back. */
+function SqlEditedNote({ onBack }: { onBack: () => Promise<void> }) {
+  const { pending, error, submit } = useSubmit();
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+      <p className="min-w-0 flex-1 basis-60">
+        The answer text was written for Select AI&rsquo;s SQL; the table and chart show your edited SQL.
+      </p>
+      <Button variant="outline" disabled={pending} onClick={() => submit(onBack)}>
+        <Undo2 aria-hidden data-icon="inline-start" />
+        Back to Select AI&rsquo;s SQL
+      </Button>
+      {error && (
+        <p role="alert" className="basis-full text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** What can be done with an answer's rows, once they're in: an expired result has nothing to export or save. */
@@ -309,26 +352,38 @@ function AnswerActions({ resultId, conversationId, turn }: { resultId: string; c
 
 function Turn({
   turn,
-  chart,
-  settingsOpen,
+  override,
+  openChart,
   onSettings,
   conversationId,
+  connectionId,
+  onRan,
+  onBack,
   engine,
   reconnect,
   working,
   onAskAgain,
 }: {
   turn: TurnView;
-  /** The chart to show: with the open panel's changes, or as saved, or as Select AI picked it. */
-  chart: ChartSpec | null;
-  settingsOpen: boolean;
+  /** What the user changed on this answer. */
+  override: TurnOverride | undefined;
+  openChart: ChartSpec | null;
   onSettings: (spec: ChartSpec, columns: ResultColumn[]) => void;
   conversationId: string;
+  /** Not known until the conversation is in. */
+  connectionId: string | undefined;
+  /** Edited SQL has a result for this turn. */
+  onRan: () => Promise<void>;
+  /** Back to Select AI's SQL. */
+  onBack: () => Promise<void>;
   engine: string;
   reconnect: () => void;
   working: boolean;
   onAskAgain?: () => void;
 }) {
+  const sqlEdited = isSqlEdited(override);
+  const resultId = effectiveResultId(turn.answer?.answer, override);
+  const query = sqlEdited ? { sql: override?.sql } : (turn.answer?.query ?? null);
   return (
     <section className="space-y-3">
       <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2 whitespace-pre-wrap text-primary-foreground">
@@ -345,15 +400,28 @@ function Turn({
         {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
         {turn.approval && <GoAheadCard conversationId={conversationId} request={turn.approval} reconnect={reconnect} />}
         {turn.answerText && <p className="leading-7 whitespace-pre-wrap">{turn.answerText}</p>}
-        {turn.answer?.result_id && chart && <AnswerChart resultId={turn.answer.result_id} spec={chart} />}
-        {turn.answer?.result_id && (
-          <ChartSettingsButton resultId={turn.answer.result_id} chart={chart} open={settingsOpen} onClick={onSettings} />
+        {sqlEdited && <SqlEditedNote onBack={onBack} />}
+        {turn.answer && resultId && (
+          <Result
+            resultId={resultId}
+            answer={turn.answer.answer}
+            override={override}
+            openChart={openChart}
+            onSettings={onSettings}
+          />
         )}
-        {turn.answer?.result_id && <AnswerTable resultId={turn.answer.result_id} chart={chart} />}
-        {turn.answer && <SqlPanel query={turn.answer.query} engine={engine} />}
-        {turn.answer?.result_id && (
-          <AnswerActions resultId={turn.answer.result_id} conversationId={conversationId} turn={turn.turn} />
+        {turn.answer && (
+          <SqlPanel
+            // Other SQL on the answer closes the editor.
+            key={query?.sql}
+            query={query}
+            engine={engine}
+            title={sqlEdited ? "Edited SQL" : undefined}
+            answer={connectionId ? { connectionId, conversationId, turn: turn.turn, onRan } : undefined}
+          />
         )}
+        {/* A fresh one for each result: "Saved" was about the one before. */}
+        {resultId && <AnswerActions key={resultId} resultId={resultId} conversationId={conversationId} turn={turn.turn} />}
         {turn.error && (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">

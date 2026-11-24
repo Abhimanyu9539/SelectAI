@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { effectiveChart, effectiveResultId, isSqlEdited } from "./overrides";
-import type { AnswerSpec, ChartSpec } from "./types";
+import { chartFor, effectiveChart, effectiveResultId, isSqlEdited } from "./overrides";
+import type { AnswerSpec, ChartSpec, ResultColumn } from "./types";
 
 const pick: ChartSpec = {
   type: "line",
@@ -38,6 +38,39 @@ describe("effectiveChart", () => {
   it("is null without an answer, or for an answer without a chart", () => {
     expect(effectiveChart(undefined)).toBeNull();
     expect(effectiveChart({ ...answer, chart: null })).toBeNull();
+  });
+});
+
+describe("chartFor", () => {
+  const highlight = { rule: "lowest y" as const, column: "actual_tonnes", note: "6 Dec · Mill 3 roll change" };
+  const marked: AnswerSpec = { ...answer, chart: { ...pick, highlight } };
+  const columns: ResultColumn[] = [
+    { name: "prod_date", type: "date" },
+    { name: "actual_tonnes", type: "number" },
+  ];
+  const others: ResultColumn[] = [
+    { name: "mill_code", type: "text" },
+    { name: "mill_id", type: "number" },
+  ];
+
+  it("is the effective chart while the SQL is Select AI's", () => {
+    expect(chartFor(marked, undefined, columns)).toEqual(marked.chart);
+    expect(chartFor(marked, { chart: saved }, columns)).toEqual(saved);
+    expect(chartFor({ ...answer, chart: null }, undefined, columns)).toBeNull();
+  });
+
+  it("drops Select AI's highlight after an SQL edit, as its note is about the other result", () => {
+    expect(chartFor(marked, { sql_edited: true }, columns)).toEqual(pick);
+  });
+
+  it("keeps the highlight of a chart the user saved", () => {
+    const own = { ...saved, highlight };
+    expect(chartFor(marked, { chart: own, sql_edited: true }, columns)).toEqual(own);
+  });
+
+  it("is a first chart when the edited query has other columns", () => {
+    expect(chartFor(marked, { sql_edited: true }, others)).toMatchObject({ type: "bar", x: "mill_code", highlight: null });
+    expect(chartFor(marked, { sql_edited: true }, [others[0]])).toBeNull();
   });
 });
 

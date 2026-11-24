@@ -13,7 +13,8 @@ import { ResultTable } from "@/components/ResultTable";
 import { SqlPanel } from "@/components/SqlPanel";
 import { apiFetch, useResult, type ResultUrl } from "@/lib/api";
 import { kpiShowsWholeResult } from "@/lib/chart";
-import type { ChartSpec, SharedConversation, SharedTurn } from "@/lib/types";
+import { chartOrDefault } from "@/lib/chartSettings";
+import type { SharedConversation, SharedTurn } from "@/lib/types";
 
 export default function SharedPage() {
   // The token is only known per request, so the page shell prerenders this fallback.
@@ -92,18 +93,20 @@ function Turn({ turn, token, ownerName }: { turn: SharedTurn; token: string; own
             {ownerName} edited the SQL after this answer was written, so the text may not match the chart and table.
           </p>
         )}
-        {turn.result_id && <Result token={token} resultId={turn.result_id} chart={turn.chart} />}
+        {turn.result_id && <Result token={token} resultId={turn.result_id} turn={turn} />}
         {/* Only admins get the SQL. */}
-        <SqlPanel query={turn.query} engine="" />
+        <SqlPanel query={turn.query} engine="" title={turn.sql_edited ? "Edited SQL" : undefined} />
       </div>
     </section>
   );
 }
 
 /** The answer's chart, rows and CSV download, all read through the link. */
-function Result({ token, resultId, chart }: { token: string; resultId: string; chart: ChartSpec | null }) {
+function Result({ token, resultId, turn }: { token: string; resultId: string; turn: SharedTurn }) {
   const resultUrl: ResultUrl = (format) => `/shared/${token}/results/${resultId}?format=${format}`;
   const { data } = useResult(resultId, resultUrl);
+  // Edited SQL can return other columns than Select AI's chart names.
+  const chart = data && turn.sql_edited ? chartOrDefault(turn.chart, data.columns) : turn.chart;
   return (
     <>
       {data && chart && <ChartView spec={chart} result={data} />}
