@@ -66,6 +66,11 @@ export function specProblems(spec: ChartSpec, columns: ResultColumn[]): string[]
   return problems;
 }
 
+/** The saved chart if it fits the result, else a first one. A saved query's SQL can change after its chart was saved. */
+export function chartOrDefault(chart: ChartSpec | null, columns: ResultColumn[]): ChartSpec | null {
+  return chart && specProblems(chart, columns).length === 0 ? chart : defaultSpecFor(columns);
+}
+
 /** A first chart for a result that has none: its first number, over its first date or else its first text column. */
 export function defaultSpecFor(columns: ResultColumn[]): ChartSpec | null {
   const y = columns.find((c) => c.type === "number");

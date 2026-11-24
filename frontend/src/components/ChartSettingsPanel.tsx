@@ -47,7 +47,8 @@ export function ChartSettingsPanel({
   describe?: Describe;
   onChange: (spec: ChartSpec) => void;
   onSave: (spec: ChartSpec) => Promise<void>;
-  onReset: () => Promise<void>;
+  /** Goes back to Select AI's pick. Left out for a saved query, which keeps only its own chart. */
+  onReset?: () => Promise<void>;
   onClose: () => void;
 }) {
   const { pending, error, submit } = useSubmit();
@@ -158,9 +159,11 @@ export function ChartSettingsPanel({
           )}
         </div>
 
-        <Button type="button" variant="outline" size="lg" className="w-full" disabled={pending} onClick={() => submit(onReset)}>
-          Reset to Select AI&rsquo;s pick
-        </Button>
+        {onReset && (
+          <Button type="button" variant="outline" size="lg" className="w-full" disabled={pending} onClick={() => submit(onReset)}>
+            Reset to Select AI&rsquo;s pick
+          </Button>
+        )}
 
         <p className="text-xs leading-5 text-muted-foreground">
           {pick && <>Select AI&rsquo;s pick: {pick.reason.replace(/\.$/, "")}. </>}

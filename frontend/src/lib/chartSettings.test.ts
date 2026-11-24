@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyChange, defaultSpecFor, specProblems } from "./chartSettings";
+import { applyChange, chartOrDefault, defaultSpecFor, specProblems } from "./chartSettings";
 import type { ChartSpec, ResultColumn } from "./types";
 
 const columns: ResultColumn[] = [
@@ -108,6 +108,17 @@ describe("specProblems", () => {
   it("lets a table have no axes and text columns, since it draws nothing", () => {
     expect(specProblems({ ...line, type: "table", x: null, y: [] }, columns)).toEqual([]);
     expect(specProblems(applyChange({ ...line, type: "table" }, { kind: "y", columns: ["mill"] }), columns)).toEqual([]);
+  });
+});
+
+describe("chartOrDefault", () => {
+  it("keeps a chart that fits the result", () => {
+    expect(chartOrDefault(line, columns)).toBe(line);
+  });
+
+  it("falls back to a default one without a chart, or when a column is gone", () => {
+    expect(chartOrDefault(null, columns)).toEqual(defaultSpecFor(columns));
+    expect(chartOrDefault({ ...line, x: "gone" }, columns)).toEqual(defaultSpecFor(columns));
   });
 });
 

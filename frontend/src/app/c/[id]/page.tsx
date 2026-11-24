@@ -15,6 +15,7 @@ import { GoAheadCard } from "@/components/GoAheadCard";
 import { LogoMark } from "@/components/LogoMark";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
 import { ResultTable } from "@/components/ResultTable";
+import { SaveQueryButton } from "@/components/SaveQueryButton";
 import { ShareDialog } from "@/components/ShareDialog";
 import { SqlPanel } from "@/components/SqlPanel";
 import { StepChips } from "@/components/StepChips";
@@ -295,12 +296,13 @@ function AnswerTable({ resultId, chart }: { resultId: string; chart: ChartSpec |
   return result.data && kpiShowsWholeResult(chart, result.data) ? null : <ResultTable resultId={resultId} />;
 }
 
-/** What can be done with an answer's rows, once they're in: an expired result has nothing to export. */
-function AnswerActions({ resultId }: { resultId: string }) {
+/** What can be done with an answer's rows, once they're in: an expired result has nothing to export or save. */
+function AnswerActions({ resultId, conversationId, turn }: { resultId: string; conversationId: string; turn: number }) {
   const result = useResult(resultId);
   return result.data ? (
     <div className="flex flex-wrap gap-2 border-t pt-4">
       <ExportCsvButton resultId={resultId} />
+      <SaveQueryButton conversationId={conversationId} turn={turn} />
     </div>
   ) : null;
 }
@@ -349,7 +351,9 @@ function Turn({
         )}
         {turn.answer?.result_id && <AnswerTable resultId={turn.answer.result_id} chart={chart} />}
         {turn.answer && <SqlPanel query={turn.answer.query} engine={engine} />}
-        {turn.answer?.result_id && <AnswerActions resultId={turn.answer.result_id} />}
+        {turn.answer?.result_id && (
+          <AnswerActions resultId={turn.answer.result_id} conversationId={conversationId} turn={turn.turn} />
+        )}
         {turn.error && (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">

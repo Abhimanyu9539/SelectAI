@@ -162,6 +162,37 @@ export type QueryResult = {
   truncated: boolean;
 };
 
+/** A query run without the agent, from a saved query or an SQL edit. */
+export type RunView = {
+  status: "ok" | "needs_approval" | "rejected" | "timeout" | "error" | "running";
+  reason: string | null;
+  result_id: string | null;
+  rows_returned: number | null;
+  truncated: boolean;
+  duration_s: number | null;
+  /** Set when status is needs_approval. */
+  approval: RunApproval | null;
+};
+
+/** What to know before giving the go-ahead for a large query. */
+export type RunApproval = {
+  rows_scanned_estimate: number;
+  scan_limit: number;
+  estimated_time: string;
+  tables: string[];
+};
+
+/** GET /api/saved-queries. Staff get it without sql. */
+export type SavedQuery = {
+  id: string;
+  connection_id: string;
+  question: string;
+  sql?: string;
+  chart_spec: ChartSpec | null;
+  created_at: string;
+  updated_at: string;
+};
+
 /** One answered question of a shared conversation, with what the owner changed on it. */
 export type SharedTurn = {
   turn: number;

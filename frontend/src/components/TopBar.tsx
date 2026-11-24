@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/ask", label: "Ask" },
   { href: "/history", label: "History" },
+  { href: "/saved", label: "Saved" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -38,7 +40,7 @@ function SignedInBar({ pathname }: { pathname: string }) {
 
   return (
     <header className="bg-slate-900 text-slate-300">
-      <nav className="flex h-16 items-center gap-2 px-4 sm:px-6">
+      <nav className="flex h-16 items-center px-4 sm:gap-2 sm:px-6">
         <Link href="/ask" className="mr-2 flex items-center gap-2.5 text-lg font-semibold text-white sm:mr-6">
           <LogoMark />
           {/* On a phone only the mark shows; the name stays for screen readers. */}
@@ -53,7 +55,7 @@ function SignedInBar({ pathname }: { pathname: string }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "rounded-lg px-2 py-2 text-sm font-medium whitespace-nowrap outline-none sm:px-4 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-lg px-1.5 py-2 text-sm font-medium whitespace-nowrap outline-none sm:px-4 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
                 active && "bg-slate-800 text-white",
               )}
             >
@@ -73,7 +75,9 @@ function SignedInBar({ pathname }: { pathname: string }) {
               onClick={signOut}
               className="text-slate-300 hover:bg-slate-800 hover:text-white"
             >
-              Sign out
+              {/* On a phone only the icon fits next to the links. */}
+              <LogOut aria-hidden className="sm:hidden" />
+              <span className="sr-only sm:not-sr-only">Sign out</span>
             </Button>
           </div>
         )}
