@@ -9,6 +9,7 @@ from typing import Any, Literal
 from sqlalchemy import case, delete, func, null, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from selectai.agent.specs import ChartSpec, chart_problems
 from selectai.appdb.models import AgentStep, Conversation, Message, QueryRun
 
 
@@ -201,6 +202,22 @@ class ConversationStore:
     async def clear_override(self, conversation_id: uuid.UUID, turn: int, keys: list[str]) -> None:
         """Go back to the answer's own value for these keys."""
         await self._edit_overrides(conversation_id, turn, lambda o: {k: v for k, v in o.items() if k not in keys})
+
+    async def save_sql_edit(
+        self, conversation_id: uuid.UUID, turn: int, result_id: str, sql: str, columns: list[str]
+    ) -> None:
+        """Show an edited query's result on a turn, in one write, so two edits at once don't mix.
+
+        A saved chart that names a column the new result doesn't have goes.
+        """
+
+        def edit(o: dict[str, Any]) -> dict[str, Any]:
+            chart = o.get("chart")
+            if chart is not None and chart_problems(ChartSpec.model_validate(chart), columns):
+                o = {k: v for k, v in o.items() if k != "chart"}
+            return {**o, "result_id": result_id, "sql": sql, "sql_edited": True}
+
+        await self._edit_overrides(conversation_id, turn, edit)
 
     async def _edit_overrides(
         self, conversation_id: uuid.UUID, turn: int, edit: Callable[[dict[str, Any]], dict[str, Any]]

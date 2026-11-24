@@ -1,4 +1,5 @@
-"""Conversations: ask, follow up, reply to a pause, change an answer's chart, and list, read, share or delete them.
+"""Conversations: ask, follow up, reply to a pause, change an answer's chart, undo an SQL edit, and list, read, share
+or delete them.
 
 Every endpoint checks ownership. Another user's conversation gives 404, so its existence isn't revealed.
 The quick part of a turn runs before the reply, and the rest runs in the background (see _in_background).
@@ -142,7 +143,7 @@ async def save_chart(
     conversation_id: uuid.UUID, turn: int, chart: ChartSpec, request: Request, user: SignedIn
 ) -> dict[str, ChartSpec]:
     store = request.app.state.store
-    row, turn_answer = await _answered_turn(request.app.state, user, conversation_id, turn)
+    row, turn_answer = await answered_turn(request.app.state, user, conversation_id, turn)
     results = await store.results_for(row.id)
     problems = chart_problems(chart, results.get(current_result_id(row, turn, turn_answer), []))
     if problems:
@@ -154,11 +155,18 @@ async def save_chart(
 @router.delete("/{conversation_id}/turns/{turn}/chart", status_code=204)
 async def reset_chart(conversation_id: uuid.UUID, turn: int, request: Request, user: SignedIn) -> None:
     """Reset to Select AI's pick."""
-    row, _ = await _answered_turn(request.app.state, user, conversation_id, turn)
+    row, _ = await answered_turn(request.app.state, user, conversation_id, turn)
     await request.app.state.store.clear_override(row.id, turn, ["chart"])
 
 
-async def _answered_turn(
+@router.delete("/{conversation_id}/turns/{turn}/result", status_code=204)
+async def reset_result(conversation_id: uuid.UUID, turn: int, request: Request, user: SignedIn) -> None:
+    """Back to Select AI's SQL: its result and its chart, without the edits (see POST /queries/run)."""
+    row, _ = await answered_turn(request.app.state, user, conversation_id, turn)
+    await request.app.state.store.clear_override(row.id, turn, ["result_id", "sql", "sql_edited", "chart"])
+
+
+async def answered_turn(
     state, user: CurrentUser, conversation_id: uuid.UUID, turn: int
 ) -> tuple[ConversationRow, dict[str, Any]]:
     """The user's conversation and the turn's answer.completed payload. 404 if either is missing."""

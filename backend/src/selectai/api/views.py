@@ -56,4 +56,10 @@ def current_result_id(row: ConversationRow, turn: int, turn_answer: dict[str, An
 
 def current_chart(row: ConversationRow, turn: int, turn_answer: dict[str, Any]) -> dict[str, Any] | None:
     """The chart a turn shows now: the one the user saved, or else Select AI's pick."""
-    return row.overrides.get(str(turn), {}).get("chart") or turn_answer["answer"]["chart"]
+    changed = row.overrides.get(str(turn), {})
+    if changed.get("chart"):
+        return changed["chart"]
+    pick = turn_answer["answer"]["chart"]
+    if pick is not None and changed.get("sql_edited"):
+        return {**pick, "highlight": None}  # Its note was written for Select AI's result.
+    return pick
