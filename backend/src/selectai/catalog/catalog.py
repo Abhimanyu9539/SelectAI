@@ -1,5 +1,6 @@
 """What the agent knows about one connection: its tables, columns and business terms, cut down to what a role may see."""
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass, replace
 
@@ -7,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from selectai.appdb.models import SchemaColumn, SchemaTable
-from selectai.catalog.glossary import GlossaryEntry, load_glossary
+from selectai.catalog.glossary import GlossaryEntry, GlossaryMeaning, load_glossary
 from selectai.catalog.sync import ColumnInfo, TableInfo
 from selectai.connections.registry import AccessPolicy, ConnectionInfo, get_connection
 
@@ -23,7 +24,8 @@ def filter_catalog(c: Catalog, policy: AccessPolicy) -> Catalog:
     """A copy without the tables and columns the policy hides.
 
     Nothing left may name a hidden table: references to one are cleared, and glossary meanings that use a
-    hidden table or a denied column are dropped (and a term with no meanings left goes too).
+    hidden table or a denied column are dropped (and a term with no meanings left goes too). A meaning that stays
+    loses its SQL snippet if the snippet names something hidden.
     """
 
     def table_allowed(name: str) -> bool:
@@ -41,16 +43,32 @@ def filter_catalog(c: Catalog, policy: AccessPolicy) -> Catalog:
         for t in c.tables
         if table_allowed(t.name)
     ]
+
+    def meaning_allowed(m: GlossaryMeaning) -> bool:
+        # A column's table counts too: an admin can name a column whose table isn't in the meaning's tables.
+        names = [*m.tables, *(col.split(".")[0] for col in m.columns)]
+        return all(table_allowed(t) for t in names) and not policy.denied_columns & set(m.columns)
+
+    denied = {entry.lower().partition(".")[2] for entry in policy.denied_columns}
+    hidden_names = (_names(c.tables) - _names(tables)) | denied
+
+    def visible_snippet(m: GlossaryMeaning) -> GlossaryMeaning:
+        # A snippet can be any piece of SQL, so it is checked word by word instead of parsed.
+        if m.sql_snippet and hidden_names & set(re.findall(r"\w+", m.sql_snippet.lower())):
+            return replace(m, sql_snippet=None)
+        return m
+
     glossary = []
     for entry in c.glossary:
-        meanings = [
-            m
-            for m in entry.meanings
-            if all(table_allowed(t) for t in m.tables) and not policy.denied_columns & set(m.columns)
-        ]
+        meanings = [visible_snippet(m) for m in entry.meanings if meaning_allowed(m)]
         if meanings:
             glossary.append(replace(entry, meanings=meanings))
     return Catalog(c.connection, tables, glossary)
+
+
+def _names(tables: list[TableInfo]) -> set[str]:
+    """Every table and column name, in lower case."""
+    return {name.lower() for t in tables for name in (t.name, *(col.name for col in t.columns))}
 
 
 async def load_catalog(session: AsyncSession, connection_id: str, policy: AccessPolicy) -> Catalog:

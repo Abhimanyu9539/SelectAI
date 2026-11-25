@@ -22,6 +22,7 @@ from selectai.api.routes import (
     conversations,
     events,
     feedback,
+    glossary,
     queries,
     results,
     saved_queries,
@@ -102,5 +103,6 @@ def create_app(
     app.include_router(connections.router)
     app.include_router(users.router)
     app.include_router(access.router)
+    app.include_router(glossary.router)
     app.include_router(settings_routes.router)
     return app

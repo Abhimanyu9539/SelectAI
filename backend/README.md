@@ -128,7 +128,7 @@ python -m selectai seed-glossary
 
 - Expected: `seeded 5 glossary meanings from glossary.yaml`.
 - Reads `src/selectai/synth/schema/glossary.yaml`. Terms such as "scrap" that have more than one meaning make the agent ask which one you mean.
-- Each run replaces the terms of every connection in the file, so after editing the file, run it again.
+- Each run replaces the terms of every connection in the file, so after editing the file, run it again. This also removes the changes admins made in the app.
 - Needs the connections from step 6.
 
 ## 9. Start the worker
