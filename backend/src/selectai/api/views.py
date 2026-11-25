@@ -17,7 +17,7 @@ def conversation_summary(row: ConversationRow) -> dict[str, Any]:
 
 
 def conversation_detail(
-    row: ConversationRow, events: list[StoredEvent]
+    row: ConversationRow, events: list[StoredEvent], ratings: dict[str, str]
 ) -> dict[str, Any]:
     """A conversation with every stored event, for the page to rebuild itself from. Not yet redacted."""
     return {
@@ -28,6 +28,7 @@ def conversation_detail(
         "turn": row.turn,
         "error": row.error,
         "overrides": row.overrides,
+        "feedback": ratings,
         "events": [
             {"seq": e.seq, "type": e.type, "payload": e.payload} for e in events
         ],

@@ -28,6 +28,7 @@ from selectai.api.deps import (
 )
 from selectai.api.redact import redact_for
 from selectai.api.views import conversation_detail, conversation_summary, current_result_id
+from selectai.appdb.feedback import ratings_for
 from selectai.connections.registry import NoAccess, UnknownConnection
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -109,7 +110,9 @@ async def get_conversation(conversation_id: uuid.UUID, request: Request, user: S
     state = request.app.state
     row = await owned_conversation(state, user, conversation_id)
     events = await state.store.events_after(row.id, 0)
-    return redact_for(user.role, conversation_detail(row, events))
+    async with state.session_factory() as session:
+        ratings = await ratings_for(session, row.id, user.id)
+    return redact_for(user.role, conversation_detail(row, events, ratings))
 
 
 @router.delete("/{conversation_id}", status_code=204)
