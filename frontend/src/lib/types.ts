@@ -1,5 +1,6 @@
 // The shapes the backend sends. Field names match the API's JSON exactly.
 
+import type { CompletedAnswer } from "./events";
 import type { TurnOverride } from "./overrides";
 
 export type Role = "admin" | "staff";
@@ -103,6 +104,8 @@ export type ConversationDetail = {
   error: string | null;
   /** What the user changed on each answer, by turn number. */
   overrides: Record<string, TurnOverride>;
+  /** The user's own rating of each answer, by turn number. */
+  feedback: Record<string, Rating>;
   events: StreamEvent[];
 };
 
@@ -210,6 +213,58 @@ export type SharedConversation = {
   connection_name: string;
   owner_name: string;
   turns: SharedTurn[];
+};
+
+export type Rating = "up" | "down";
+
+/** One rated answer in the review queue, from GET /api/feedback. */
+export type Feedback = {
+  id: string;
+  conversation_id: string;
+  turn: number;
+  rating: Rating;
+  comment: string | null;
+  status: "open" | "resolved";
+  user_name: string;
+  connection_id: string;
+  question: string;
+  created_at: string;
+};
+
+/** GET /api/feedback/{id}. */
+export type FeedbackDetail = Feedback & {
+  answer: CompletedAnswer | null;
+  trace: Trace;
+  /** Who resolved it, and their note. Only there once it is resolved. */
+  resolved?: { by: string; note: string };
+};
+
+/** Everything stored about a conversation, with every one of its turns. */
+export type Trace = {
+  events: (StreamEvent & { turn: number })[];
+  messages: TraceMessage[];
+  runs: TraceRun[];
+};
+
+/** A message to the model or back from it, as it was sent. */
+export type TraceMessage = {
+  position: number;
+  role: string;
+  content: { type: string; name?: string; [field: string]: unknown }[];
+};
+
+/** A query that was checked or run. A check has no rows or duration. */
+export type TraceRun = {
+  id: string;
+  created_at: string;
+  status: string;
+  sql: string;
+  final_sql: string | null;
+  tables: string[];
+  rows_scanned_estimate: number | null;
+  rows_returned: number | null;
+  duration_s: number | null;
+  error: string | null;
 };
 
 /** POST /api/conversations/{id}/resume: an option or a typed reply to a clarify, or a go-ahead decision. */

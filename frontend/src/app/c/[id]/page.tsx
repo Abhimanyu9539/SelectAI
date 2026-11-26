@@ -9,6 +9,7 @@ import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { ChartView } from "@/components/ChartView";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
+import { FeedbackButtons } from "@/components/FeedbackButtons";
 import { FollowUpBox } from "@/components/FollowUpBox";
 import { GoAheadCard } from "@/components/GoAheadCard";
 import { LogoMark } from "@/components/LogoMark";
@@ -26,7 +27,7 @@ import { kpiShowsWholeResult } from "@/lib/chart";
 import { defaultSpecFor } from "@/lib/chartSettings";
 import { engineName } from "@/lib/format";
 import { chartFor, effectiveResultId, isSqlEdited, type TurnOverride } from "@/lib/overrides";
-import type { AnswerSpec, ChartSpec, Connection, ConversationDetail, ResultColumn } from "@/lib/types";
+import type { AnswerSpec, ChartSpec, Connection, ConversationDetail, Rating, ResultColumn } from "@/lib/types";
 import { useConversationStream } from "@/lib/useConversationStream";
 import { useSubmit } from "@/lib/useSubmit";
 import { cn } from "@/lib/utils";
@@ -182,6 +183,7 @@ function Conversation({ id }: { id: string }) {
                   <Turn
                     turn={turn}
                     override={overrides[turn.turn]}
+                    rating={detail.data?.feedback[turn.turn]}
                     openChart={editing ? edited.spec : null}
                     onSettings={(spec, columns) => setEdited(editing ? null : { turn: turn.turn, spec, columns })}
                     conversationId={id}
@@ -353,6 +355,7 @@ function AnswerActions({ resultId, conversationId, turn }: { resultId: string; c
 function Turn({
   turn,
   override,
+  rating,
   openChart,
   onSettings,
   conversationId,
@@ -367,6 +370,7 @@ function Turn({
   turn: TurnView;
   /** What the user changed on this answer. */
   override: TurnOverride | undefined;
+  rating: Rating | undefined;
   openChart: ChartSpec | null;
   onSettings: (spec: ChartSpec, columns: ResultColumn[]) => void;
   conversationId: string;
@@ -422,6 +426,7 @@ function Turn({
         )}
         {/* A fresh one for each result: "Saved" was about the one before. */}
         {resultId && <AnswerActions key={resultId} resultId={resultId} conversationId={conversationId} turn={turn.turn} />}
+        {turn.answer && <FeedbackButtons conversationId={conversationId} turn={turn.turn} rating={rating} />}
         {turn.error && (
           <Alert variant="destructive">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
