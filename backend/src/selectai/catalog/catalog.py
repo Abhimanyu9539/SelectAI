@@ -1,16 +1,28 @@
-"""What the agent knows about one connection: its tables, columns and business terms, cut down to what a role may see."""
+"""What the agent knows about one connection: its tables, columns, business terms and verified examples, cut down to
+what a role may see."""
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from selectai.appdb.models import SchemaColumn, SchemaTable
+from selectai.appdb.models import SchemaColumn, SchemaTable, VerifiedExample
 from selectai.catalog.glossary import GlossaryEntry, GlossaryMeaning, load_glossary
 from selectai.catalog.sync import ColumnInfo, TableInfo
+from selectai.config import get_settings
 from selectai.connections.registry import AccessPolicy, ConnectionInfo, get_connection
+from selectai.query.access import can_see_tables
+
+
+@dataclass
+class ExampleEntry:
+    """A question and its SQL, which an admin approved."""
+
+    question: str
+    sql: str
+    tables: list[str]  # the tables the SQL reads
 
 
 @dataclass
@@ -18,6 +30,7 @@ class Catalog:
     connection: ConnectionInfo
     tables: list[TableInfo]
     glossary: list[GlossaryEntry]
+    examples: list[ExampleEntry] = field(default_factory=list)
 
 
 def filter_catalog(c: Catalog, policy: AccessPolicy) -> Catalog:
@@ -25,7 +38,8 @@ def filter_catalog(c: Catalog, policy: AccessPolicy) -> Catalog:
 
     Nothing left may name a hidden table: references to one are cleared, and glossary meanings that use a
     hidden table or a denied column are dropped (and a term with no meanings left goes too). A meaning that stays
-    loses its SQL snippet if the snippet names something hidden.
+    loses its SQL snippet if the snippet names something hidden. A verified example stays only if the policy shows
+    all of every table it reads.
     """
 
     def table_allowed(name: str) -> bool:
@@ -63,7 +77,9 @@ def filter_catalog(c: Catalog, policy: AccessPolicy) -> Catalog:
         meanings = [visible_snippet(m) for m in entry.meanings if meaning_allowed(m)]
         if meanings:
             glossary.append(replace(entry, meanings=meanings))
-    return Catalog(c.connection, tables, glossary)
+
+    examples = [e for e in c.examples if can_see_tables(policy, set(e.tables))]
+    return Catalog(c.connection, tables, glossary, examples)
 
 
 def _names(tables: list[TableInfo]) -> set[str]:
@@ -72,7 +88,7 @@ def _names(tables: list[TableInfo]) -> set[str]:
 
 
 async def load_catalog(session: AsyncSession, connection_id: str, policy: AccessPolicy) -> Catalog:
-    """Load the synced schema and the glossary from the app database, filtered by the policy."""
+    """Load the synced schema, the glossary and the verified examples from the app database, filtered by the policy."""
     connection = await get_connection(session, connection_id)
 
     columns = await session.scalars(
@@ -91,7 +107,20 @@ async def load_catalog(session: AsyncSession, connection_id: str, policy: Access
     )
     tables = [TableInfo(t.name, t.description, t.row_count_estimate, by_table[t.id]) for t in table_rows]
 
-    return filter_catalog(Catalog(connection, tables, await load_glossary(session, connection_id)), policy)
+    glossary = await load_glossary(session, connection_id)
+    examples = await _load_examples(session, connection_id)
+    return filter_catalog(Catalog(connection, tables, glossary, examples), policy)
+
+
+async def _load_examples(session: AsyncSession, connection_id: str) -> list[ExampleEntry]:
+    """The newest max_prompt_examples, oldest first: a new one goes last in the prompt."""
+    rows = await session.scalars(
+        select(VerifiedExample)
+        .where(VerifiedExample.connection_id == connection_id)
+        .order_by(VerifiedExample.id.desc())
+        .limit(get_settings().max_prompt_examples)
+    )
+    return [ExampleEntry(r.question, r.sql, r.tables) for r in reversed(rows.all())]
 
 
 async def unknown_names(session: AsyncSession, connection_id: str, tables: list[str], columns: list[str]) -> list[str]:
@@ -117,9 +146,19 @@ def render_catalog_text(c: Catalog) -> str:
 
 
 def render_glossary_text(c: Catalog) -> str:
-    """One line per term, sorted: `- "scrap": 1) Coil scrap by weight (coil_scrap); 2) ...`."""
+    """One line per term: `- "scrap": 1) Coil scrap by weight (coil_scrap); 2) ...`.
+
+    Terms are in alphabetical order and meanings by id, as load_glossary reads them, so the text (and with it the
+    cached prompt) changes only when a term does.
+    """
     lines = []
     for entry in sorted(c.glossary, key=lambda e: e.term):
         meanings = "; ".join(f"{i}) {m.label} ({', '.join(m.tables)})" for i, m in enumerate(entry.meanings, start=1))
         lines.append(f'- "{entry.term}": {meanings}')
     return "\n".join(lines)
+
+
+def render_examples_text(c: Catalog) -> str:
+    """A heading, then each example's question and SQL, in the order loaded (by id) and separated by blank lines."""
+    heading = "Verified examples (questions answered correctly before, with their SQL):"
+    return "\n\n".join([heading, *(f"Q: {e.question}\nSQL:\n{e.sql.strip()}" for e in c.examples)])

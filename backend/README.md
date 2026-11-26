@@ -198,12 +198,16 @@ python -m selectai.evals.run --connection all --references-only   # only the ref
 python -m selectai.evals.run --connection all                     # asks the agent every question; COSTS MONEY (about $9 and 35 minutes for the ~200 questions)
 python -m selectai.evals.run --connection plant_db --only plant-001,plant-003
 python -m selectai.evals.run --connection all --only plant-c01,plant-c02,plant-c03,quality-c01,quality-c02,quality-c03   # only the chart changes; costs about $0.35
+python -m selectai.evals.run --connection all --no-examples       # without the verified examples in the prompt, to compare; COSTS the same as a full run
+python -m selectai.evals.export_examples --connection plant_db    # verified examples as draft eval cases; free
 ```
 
 - The questions are in `evals/questions/<connection>.yaml` at the repo root. Check new cases with `--references-only` first: every `result` case should return at least 1 row, and a `no_data` case's reference SQL (kept to show there is nothing to find) should return no rows or only zeros and nulls.
 - A `chart` case has no reference SQL. It asks `question`, then each question in `then` as a follow-up, and passes when the last answer has the chart type in `expect_chart` on the same result as the answer before it (set `same_result: false` to skip that part).
 - Each run writes `evals/reports/<YYYYMMDD-HHMM>-<connection>.json` (ignored by git), prints a table, and exits with 1 when accuracy is under 80%. The summary also has the median time per case (`median_latency_s`, all its turns together) and how many of the cases that should pause, or did, paused as expected (`pause_correct`).
 - Today defaults to the day after the small build's last day, read from `data/generated/small/build.json`; set it with `--today YYYY-MM-DD`. `--scan-limit` (default 100,000) is the eval user's scan limit, so the small `coil_events` table needs a go-ahead. `--limit N` runs only the first N cases of each file.
+- `export_examples` writes `evals/questions/<connection>-verified-draft.yaml`, replacing the last draft. The runner never reads drafts: replace fixed dates with `{today}`, move the cases into `<connection>.yaml`, then check them with `--references-only`.
+- An eval question that is also a verified example shows the agent its own answer. Leave such cases out when you measure what the examples do.
 - It runs as the admin `eval@local.test`, created on the first run. Its conversations stay in that user's history.
 - Needs the Docker services (step 2), the plant databases (step 3), the tables (step 4), the connections (step 6), the schemas (step 7) and the glossary (step 8). No worker: approved queries run in this process.
 

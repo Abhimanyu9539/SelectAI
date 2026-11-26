@@ -1,4 +1,4 @@
-"""The system prompt (rules, schema catalog, glossary) and the user message that carries today's date.
+"""The system prompt (rules, schema catalog, glossary, verified examples) and the user message that carries today's date.
 
 The system blocks never change between requests, so the API can cache them. Anything that changes, such as
 the date and the scan limit, goes in the user message instead.
@@ -6,7 +6,7 @@ the date and the scan limit, goes in the user message instead.
 
 from datetime import date
 
-from selectai.catalog.catalog import Catalog, render_catalog_text, render_glossary_text
+from selectai.catalog.catalog import Catalog, render_catalog_text, render_examples_text, render_glossary_text
 
 RULES = """\
 You are Select AI. You answer questions about one company database, described below, by writing SQL, running it, \
@@ -40,12 +40,17 @@ help; put a highlight on the most notable point with a short note, and say in re
    - tables_used: the tables the SQL read
 8. If the user asks to change the chart, return a new answer for the same result_id without calling any tool.
 9. If the user cancels a large query, answer briefly that nothing was run, with result_id and chart set to null.
+10. When a verified example matches the question, follow its tables and filters, but still check names with the \
+tools and use today's dates.
 """
 
 
 def build_system(catalog: Catalog) -> list[dict]:
-    """Three text blocks: the rules, the database's tables, its business terms. The last one is cached."""
-    return [
+    """Text blocks: the rules, the database's tables, its business terms, and its verified examples if it has any.
+
+    The cache breakpoint is on the last one, so the whole prompt is cached.
+    """
+    blocks = [
         {"type": "text", "text": RULES},
         {
             "type": "text",
@@ -55,9 +60,12 @@ def build_system(catalog: Catalog) -> list[dict]:
         {
             "type": "text",
             "text": "Business terms:\n" + render_glossary_text(catalog),
-            "cache_control": {"type": "ephemeral"},
         },
     ]
+    if catalog.examples:
+        blocks.append({"type": "text", "text": render_examples_text(catalog)})
+    blocks[-1]["cache_control"] = {"type": "ephemeral"}
+    return blocks
 
 
 def build_user_turn(question: str, today: date, scan_limit: int) -> str:

@@ -1,10 +1,11 @@
 """python -m selectai.evals.run --connection plant_db|quality_db|all [--today YYYY-MM-DD] [--scan-limit 100000]
-                                [--only id1,id2] [--limit N] [--references-only]
+                                [--only id1,id2] [--limit N] [--references-only] [--no-examples]
 
 Asks the agent every question in evals/questions/<connection>.yaml, one at a time, and grades each answer against
 the case's reference SQL, or the chart its follow-up asks for. Writes
 evals/reports/<YYYYMMDD-HHMM>-<connection>.json, prints a table, and exits 1 when accuracy is under the 80% gate.
---references-only runs only the reference SQL, which costs nothing.
+--references-only runs only the reference SQL, which costs nothing. --no-examples leaves the verified examples out of
+the prompt, to compare.
 """
 
 import argparse
@@ -114,6 +115,7 @@ async def make_env(
     connection_id: str,
     today: date,
     scan_limit: int,
+    use_examples: bool = True,
 ) -> Env:
     """The agent and services for one connection, as the eval user: an admin whose scan limit is scan_limit."""
     results = ResultStore(redis, sf, settings.result_cache_ttl_s)
@@ -124,6 +126,8 @@ async def make_env(
         connection = await get_connection(session, connection_id)
         policy = replace(await get_policy(session, user_id, "admin", connection_id), scan_limit=scan_limit)
         catalog = await load_catalog(session, connection_id, policy)
+    if not use_examples:
+        catalog = replace(catalog, examples=[])
     query = QueryContext(user_id, "admin", connection, catalog, policy, conversation_id=None)
     return Env(agent, results, service, query, today)
 
@@ -289,7 +293,9 @@ async def _main(args: argparse.Namespace, settings: Settings, today: date) -> in
         for connection_id in CONNECTIONS if args.connection == "all" else [args.connection]:
             cases = load_cases(QUESTIONS_DIR / f"{connection_id}.yaml").cases
             cases = [c for c in cases if only is None or c.id in only][: args.limit]
-            env = await make_env(sf, settings, redis, client, connection_id, today, args.scan_limit)
+            env = await make_env(
+                sf, settings, redis, client, connection_id, today, args.scan_limit, use_examples=not args.no_examples
+            )
             for case in cases:
                 if args.references_only:
                     print(await _reference_line(env, case), flush=True)
@@ -323,6 +329,9 @@ def main(argv: list[str] | None = None) -> None:
         "--references-only",
         action="store_true",
         help="only run the reference SQL and print each case's row count; costs nothing",
+    )
+    parser.add_argument(
+        "--no-examples", action="store_true", help="leave the verified examples out of the prompt, to compare"
     )
     args = parser.parse_args(argv)
     today = args.today or default_today(Path(settings.generated_dir) / "small" / "build.json")

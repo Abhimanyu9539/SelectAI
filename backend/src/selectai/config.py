@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     agent_max_tokens: int = 32000
     agent_max_model_calls: int = 25
+    max_prompt_examples: int = 30  # verified examples in the system prompt, the newest ones
 
     # Sessions and secrets
     session_secret: SecretStr = SecretStr("")

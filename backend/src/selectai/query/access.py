@@ -1,10 +1,16 @@
 """Table allow-list and denied columns: for a query about to run, and for a viewer of someone else's answer."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from sqlglot import exp
 
-from selectai.catalog.catalog import Catalog
 from selectai.connections.registry import AccessPolicy
 from selectai.query.parse import ParsedQuery, QueryRejected
+
+if TYPE_CHECKING:  # catalog.py imports this module, for can_see_tables
+    from selectai.catalog.catalog import Catalog
 
 
 def check_access(parsed: ParsedQuery, catalog: Catalog, policy: AccessPolicy) -> None:
