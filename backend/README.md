@@ -97,7 +97,7 @@ python -m selectai seed-connections
 
 - Adds PLANT_DB and QUALITY_DB with their **read-only** addresses, stored encrypted.
 - Gives `admin` and `staff` access to all tables on both, with the default scan limit (5,000,000 rows).
-- Safe to run again. It **resets every scan limit to the default**, so re-run `set-scan-limit` afterwards if you changed one.
+- Safe to run again: it updates the addresses and keeps the access rules and scan limits you have set.
 - After changing `FERNET_KEY`, run it again, or the stored addresses can't be decrypted.
 
 Change how many rows a role may scan before the app asks for a go-ahead:

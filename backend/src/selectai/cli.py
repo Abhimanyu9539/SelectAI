@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> None:
     cmd.add_argument("--role", choices=ROLES, required=True)
     cmd.set_defaults(handler=create_user_command)
 
-    cmd = commands.add_parser("seed-connections", help="add or update PLANT_DB and QUALITY_DB and their access rows")
+    cmd = commands.add_parser("seed-connections", help="add or update PLANT_DB and QUALITY_DB, keeping the access rules")
     cmd.set_defaults(handler=seed_connections_command)
 
     cmd = commands.add_parser("set-scan-limit", help="change how many rows a role may scan without a go-ahead")

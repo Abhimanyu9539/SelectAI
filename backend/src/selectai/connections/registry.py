@@ -82,7 +82,10 @@ class AccessRow(BaseModel):
 
 
 async def seed_connections(session: AsyncSession, settings: Settings) -> None:
-    """Upsert both connections, and open access for admin and staff on each. Safe to run again."""
+    """Upsert both connections, and open each to admin and staff where they have no access row yet.
+
+    Every backend container runs this when it starts, so access that an admin has set is left as it is.
+    """
     key = settings.fernet_key.get_secret_value()
     for conn_id, name, url_field in TARGETS:
         conn = {
@@ -99,7 +102,7 @@ async def seed_connections(session: AsyncSession, settings: Settings) -> None:
             await session.execute(
                 insert(ConnectionAccess)
                 .values(role=role, connection_id=conn_id, **access)
-                .on_conflict_do_update(index_elements=["role", "connection_id"], set_=access)
+                .on_conflict_do_nothing(index_elements=["role", "connection_id"])
             )
     await session.commit()
 

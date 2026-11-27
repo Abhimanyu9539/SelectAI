@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from selectai.appdb.models import Connection, ConnectionAccess
 from selectai.config import get_settings
 from selectai.connections.registry import (
+    AccessIn,
     UnknownConnection,
     get_connection,
     get_policy,
@@ -13,6 +14,7 @@ from selectai.connections.registry import (
     list_connections,
     seed_connections,
     set_scan_limit,
+    upsert_access,
 )
 
 pytestmark = pytest.mark.integration
@@ -27,6 +29,17 @@ async def test_seed_twice_gives_two_connections_and_four_access_rows(db):
     await seed_connections(db, get_settings())
     assert await count(db, Connection) == 2
     assert await count(db, ConnectionAccess) == 4
+
+
+async def test_seeding_again_keeps_the_access_an_admin_set(db):
+    await seed_connections(db, get_settings())
+    rule = {"allowed_tables": ["mills"], "denied_columns": ["mills.name"], "scan_limit": 50_000}
+    await upsert_access(db, AccessIn(connection_id="plant_db", role="staff", **rule))
+    await seed_connections(db, get_settings())  # every backend container does this when it starts
+    policy = await get_policy(db, uuid.uuid4(), "staff", "plant_db")
+    assert policy.allowed_tables == frozenset({"mills"})
+    assert policy.denied_columns == frozenset({"mills.name"})
+    assert policy.scan_limit == 50_000
 
 
 async def test_staff_policy_on_plant_db_is_open(db):
