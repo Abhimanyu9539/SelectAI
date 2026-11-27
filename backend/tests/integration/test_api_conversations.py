@@ -209,7 +209,7 @@ async def test_list_finds_a_conversation_by_its_words(api, setup):
     found = (await http.get("/conversations", params={"q": "downtime"})).json()
 
     assert [c["id"] for c in found] == [first]
-    assert set(found[0]) == {"id", "title", "connection_id", "status", "updated_at"}
+    assert set(found[0]) == {"id", "title", "connection_id", "status", "updated_at", "kind"}
     assert (found[0]["connection_id"], found[0]["status"]) == ("plant_db", "answered")
     everything = (await http.get("/conversations", params={"q": ""})).json()
     assert [c["id"] for c in everything] == [second, first]

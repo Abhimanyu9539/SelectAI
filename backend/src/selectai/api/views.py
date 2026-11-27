@@ -13,7 +13,16 @@ def conversation_summary(row: ConversationRow) -> dict[str, Any]:
         "connection_id": row.connection_id,
         "status": row.status,
         "updated_at": row.updated_at,
+        "kind": _answer_kind(row.answer),
     }
+
+
+def _answer_kind(answer: dict[str, Any] | None) -> str | None:
+    """What the latest answer shows, by the same rule as ConversationStore.list_for_user's kind."""
+    if answer is None:
+        return None
+    chart = answer["chart"]
+    return "table" if chart is None or chart["type"] == "table" else "chart"
 
 
 def conversation_detail(

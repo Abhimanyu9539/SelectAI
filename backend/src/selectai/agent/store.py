@@ -302,9 +302,13 @@ class ConversationStore:
         user_id: uuid.UUID,
         q: str | None,
         connection_id: str | None,
+        kind: Literal["charts", "tables"] | None = None,
         limit: int = 50,
     ) -> list[ConversationRow]:
-        """The user's conversations, newest first. q searches the questions and answers."""
+        """The user's conversations, newest first. q searches the questions and answers.
+
+        kind goes by the latest answer: one without a chart counts as a table, and no answer yet is neither.
+        """
         query = select(Conversation).where(Conversation.user_id == user_id)
         if connection_id is not None:
             query = query.where(Conversation.connection_id == connection_id)
@@ -314,6 +318,13 @@ class ConversationStore:
                 text(
                     "to_tsvector('english', search_doc) @@ plainto_tsquery('english', :q)"
                 ).bindparams(q=q)
+            )
+        if kind is not None:
+            # An answer without a chart holds a JSON null, which isn't SQL NULL. Its type is, so read that.
+            chart_type = func.coalesce(Conversation.answer["chart", "type"].astext, "table")
+            query = query.where(
+                Conversation.answer.is_not(null()),
+                chart_type == "table" if kind == "tables" else chart_type != "table",
             )
         async with self.session_factory() as session:
             conversations = await session.scalars(

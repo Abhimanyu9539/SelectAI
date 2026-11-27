@@ -87,6 +87,8 @@ export type ConversationSummary = {
   connection_id: string;
   status: ConversationStatus;
   updated_at: string;
+  /** What the latest answer shows. null while there is no answer. */
+  kind: "chart" | "table" | null;
 };
 
 export type StreamEvent = {

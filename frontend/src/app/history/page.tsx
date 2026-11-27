@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ChartColumn,
   CircleAlert,
   Clock,
   Database,
@@ -11,6 +12,7 @@ import {
   MessageSquareText,
   Plus,
   Search,
+  Table2,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,8 +37,14 @@ import { timeAgo } from "@/lib/format";
 import type { Connection, ConversationStatus, ConversationSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** The database select's value for "no filter". */
+/** Each select's value for "no filter". */
 const ALL = "all";
+
+const TYPES = [
+  { value: ALL, label: "All types" },
+  { value: "charts", label: "Charts" },
+  { value: "tables", label: "Tables" },
+];
 
 const STATUS: Record<ConversationStatus, { label: string; icon: LucideIcon; tone: string }> = {
   answered: { label: "Answered", icon: MessageSquareText, tone: "bg-primary/10 text-primary" },
@@ -46,10 +54,16 @@ const STATUS: Record<ConversationStatus, { label: string; icon: LucideIcon; tone
   failed: { label: "Failed", icon: CircleAlert, tone: "bg-destructive/10 text-destructive" },
 };
 
+const KIND = {
+  chart: { label: "Chart", icon: ChartColumn },
+  table: { label: "Table", icon: Table2 },
+};
+
 export default function HistoryPage() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [connectionId, setConnectionId] = useState(ALL);
+  const [type, setType] = useState(ALL);
   const [deleting, setDeleting] = useState<ConversationSummary | null>(null);
 
   // Search 300 ms after the last key, not on every key.
@@ -63,8 +77,8 @@ export default function HistoryPage() {
     queryFn: () => apiFetch<Connection[]>("/connections"),
   });
   const conversations = useQuery({
-    queryKey: ["conversations", q, connectionId],
-    queryFn: () => apiFetch<ConversationSummary[]>(`/conversations${listQuery(q, connectionId)}`),
+    queryKey: ["conversations", q, connectionId, type],
+    queryFn: () => apiFetch<ConversationSummary[]>(`/conversations${listQuery(q, connectionId, type)}`),
     // Keep the last list on screen while the next search loads.
     placeholderData: keepPreviousData,
   });
@@ -119,6 +133,18 @@ export default function HistoryPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select items={TYPES} value={type} onValueChange={(value) => value && setType(value)}>
+          <SelectTrigger aria-label="Type" className="h-10 w-full bg-card px-3 data-[size=default]:h-10 sm:w-36">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TYPES.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="mt-6">
@@ -129,7 +155,7 @@ export default function HistoryPage() {
             <AlertDescription>{conversations.error.message}</AlertDescription>
           </Alert>
         ) : list.length === 0 ? (
-          <Empty q={q} filtered={q !== "" || connectionId !== ALL} />
+          <Empty q={q} connectionId={connectionId} type={type} />
         ) : (
           <ul
             aria-label="Your conversations"
@@ -155,14 +181,17 @@ export default function HistoryPage() {
   );
 }
 
-/** "?q=…&connection_id=…", leaving out what isn't set: an empty connection_id would match nothing. */
-function listQuery(q: string, connectionId: string): string {
+/** "?q=…&connection_id=…&type=…", leaving out what isn't set: an empty connection_id would match nothing. */
+function listQuery(q: string, connectionId: string, type: string): string {
   const params = new URLSearchParams();
   if (q) {
     params.set("q", q);
   }
   if (connectionId !== ALL) {
     params.set("connection_id", connectionId);
+  }
+  if (type !== ALL) {
+    params.set("type", type);
   }
   const query = params.toString();
   return query ? `?${query}` : "";
@@ -178,7 +207,8 @@ function Row({
   onDelete: () => void;
 }) {
   const status = STATUS[conversation.status];
-  const Icon = status.icon;
+  const kind = conversation.kind && KIND[conversation.kind];
+  const Icon = conversation.status === "answered" && kind ? kind.icon : status.icon;
   const title = conversation.title ?? "New conversation";
 
   return (
@@ -199,6 +229,7 @@ function Row({
             <Database aria-hidden />
             {database}
           </Badge>
+          {kind && <Badge variant="outline">{kind.label}</Badge>}
           <Badge className={status.tone}>{status.label}</Badge>
           <time dateTime={conversation.updated_at} title={new Date(conversation.updated_at).toLocaleString()}>
             {timeAgo(conversation.updated_at)}
@@ -221,14 +252,19 @@ function Row({
   );
 }
 
-function Empty({ q, filtered }: { q: string; filtered: boolean }) {
+function Empty({ q, connectionId, type }: { q: string; connectionId: string; type: string }) {
+  const filtered = q !== "" || connectionId !== ALL || type !== ALL;
   return (
     <div className="rounded-2xl border border-dashed bg-card px-6 py-12 text-center">
       {filtered ? (
         <>
           <p className="font-medium">No matches</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {q ? `Nothing in your history matches "${q}".` : "You haven't asked anything on this database yet."}
+            {type !== ALL
+              ? "Nothing in your history matches these filters."
+              : q
+                ? `Nothing in your history matches "${q}".`
+                : "You haven't asked anything on this database yet."}
           </p>
         </>
       ) : (

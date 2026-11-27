@@ -10,7 +10,7 @@ import secrets
 import uuid
 from collections.abc import Coroutine
 from dataclasses import replace
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, StringConstraints
@@ -100,8 +100,9 @@ async def list_conversations(
     user: SignedIn,
     q: str | None = None,
     connection_id: str | None = None,
+    type: Literal["charts", "tables"] | None = None,
 ) -> list[dict]:
-    rows = await request.app.state.store.list_for_user(user.id, q, connection_id)
+    rows = await request.app.state.store.list_for_user(user.id, q, connection_id, type)
     return [conversation_summary(row) for row in rows]
 
 
