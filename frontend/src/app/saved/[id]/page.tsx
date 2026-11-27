@@ -11,6 +11,7 @@ import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { ChartView } from "@/components/ChartView";
 import { DeleteSavedQueryDialog } from "@/components/DeleteSavedQueryDialog";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
+import { PromoteButton } from "@/components/PromoteButton";
 import { Guardrails } from "@/components/QueryDetails";
 import { ResultTable } from "@/components/ResultTable";
 import { SqlPanel } from "@/components/SqlPanel";
@@ -161,10 +162,20 @@ function Opened({ saved }: { saved: SavedQuery }) {
 
           <SqlPanel query={saved} engine={engine} title="SQL" onSave={saveSql} />
 
-          <Button variant="destructive" onClick={() => setDeleting(true)}>
-            <Trash2 aria-hidden data-icon="inline-start" />
-            Delete saved query
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Only admins get the SQL, and only they can promote. */}
+            {saved.sql && (
+              <PromoteButton
+                url={`/verified-examples/from-saved-query/${saved.id}`}
+                connectionId={saved.connection_id}
+                start={{ question: saved.question, sql: saved.sql }}
+              />
+            )}
+            <Button variant="destructive" onClick={() => setDeleting(true)}>
+              <Trash2 aria-hidden data-icon="inline-start" />
+              Delete saved query
+            </Button>
+          </div>
         </div>
 
         {/* As on the answer page: on a narrow screen the settings are a sheet over the bottom half. */}

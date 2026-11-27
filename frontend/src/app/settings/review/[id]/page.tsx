@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Suspense, use } from "react";
 
 import { FeedbackMeta } from "@/components/FeedbackMeta";
+import { PromoteButton } from "@/components/PromoteButton";
 import { TraceView } from "@/components/TraceView";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -96,6 +97,12 @@ function ReviewById({ params }: Pick<PageProps<"/settings/review/[id]">, "params
           <BookOpen aria-hidden data-icon="inline-start" />
           Add glossary term
         </Link>
+        <PromoteButton
+          url={`/verified-examples/from-feedback/${id}`}
+          connectionId={connection_id}
+          // The rated answer's own SQL: the trace's latest run can be a check, or belong to another question.
+          start={{ question, sql: answer?.query?.sql ?? "" }}
+        />
       </div>
 
       <TraceView trace={trace} ratedTurn={turn} />

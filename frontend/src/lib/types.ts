@@ -267,6 +267,35 @@ export type TraceRun = {
   error: string | null;
 };
 
+/** One business term, from GET /api/glossary. */
+export type GlossaryTerm = {
+  term: string;
+  meanings: GlossaryMeaning[];
+};
+
+export type GlossaryMeaning = {
+  id: number;
+  label: string;
+  detail: string;
+  tables: string[];
+  /** "table.column" */
+  columns: string[];
+  sql_snippet: string | null;
+};
+
+/** GET /api/verified-examples. */
+export type VerifiedExample = {
+  id: number;
+  connection_id: string;
+  question: string;
+  sql: string;
+  tables: string[];
+  source: "feedback" | "saved_query" | "manual";
+  /** A user's id. */
+  approved_by: string;
+  created_at: string;
+};
+
 /** POST /api/conversations/{id}/resume: an option or a typed reply to a clarify, or a go-ahead decision. */
 export type ResumeReply = {
   choice?: string | null;
