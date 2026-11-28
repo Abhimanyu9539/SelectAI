@@ -13,10 +13,8 @@ from selectai.agent.store import ConversationRow
 from selectai.agent.tools import ToolContext
 from selectai.appdb.models import User
 from selectai.auth.sessions import read_session_token
-from selectai.catalog.catalog import load_catalog
 from selectai.config import Settings
-from selectai.connections.registry import get_connection, get_policy
-from selectai.query.service import QueryContext
+from selectai.query.context import query_context_for
 
 SESSION_COOKIE = "selectai_session"
 NOT_FOUND = "Conversation not found."
@@ -88,15 +86,5 @@ async def build_tool_context(
     has access to it.
     """
     async with app_state.session_factory() as session:
-        connection = await get_connection(session, connection_id)
-        policy = await get_policy(session, user.id, user.role, connection_id)
-        catalog = await load_catalog(session, connection_id, policy)
-    query = QueryContext(
-        user_id=user.id,
-        role=user.role,
-        connection=connection,
-        catalog=catalog,
-        policy=policy,
-        conversation_id=conversation_id,
-    )
+        query = await query_context_for(session, user.id, user.role, connection_id, conversation_id=conversation_id)
     return ToolContext(query, app_state.query_service)

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import redis.asyncio as aioredis
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
@@ -12,6 +13,9 @@ from sqlalchemy import create_engine, text
 from selectai.appdb.models import Base
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
+from selectai.query.dispatch import InlineDispatcher
+from selectai.query.service import QueryService
+from selectai.query.store import ResultStore
 from tests.fixtures.agent import agent_factory
 from tests.fixtures.api import make_app, seed_api_data, serve
 
@@ -77,6 +81,15 @@ async def setup(db):
     """Three users (admin, staff, other admin), both connections, PLANT_DB's synced schema, and a staff
     scan limit that BIG goes over."""
     await seed_api_data(db)
+
+
+@pytest.fixture
+async def service(db):
+    """The real QueryService on PLANT_DB, with approved queries run in this process."""
+    settings, sf = get_settings(), session_factory(db.bind)
+    client = aioredis.Redis.from_url(settings.redis_url)
+    yield QueryService(sf, ResultStore(client, sf, ttl_s=60), settings, InlineDispatcher(sf, settings))
+    await client.aclose()
 
 
 @pytest.fixture

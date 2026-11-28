@@ -16,9 +16,18 @@ async def create_saved_query(
     question: str,
     sql: str,
     chart_spec: dict[str, Any] | None,
+    *,
+    source_conversation_id: uuid.UUID | None = None,
+    source_turn: int | None = None,
 ) -> SavedQuery:
     saved = SavedQuery(
-        owner_id=owner_id, connection_id=connection_id, question=question, sql=sql, chart_spec=chart_spec
+        owner_id=owner_id,
+        connection_id=connection_id,
+        question=question,
+        sql=sql,
+        chart_spec=chart_spec,
+        source_conversation_id=source_conversation_id,
+        source_turn=source_turn,
     )
     session.add(saved)
     await session.commit()

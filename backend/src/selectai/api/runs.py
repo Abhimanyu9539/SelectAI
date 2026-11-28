@@ -8,16 +8,16 @@ an earlier approval would make it run for minutes inside the request.
 import asyncio
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
 from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel
 
-from selectai.api.deps import CurrentUser, build_tool_context
+from selectai.api.deps import CurrentUser
 from selectai.api.routes.conversations import NO_ACCESS, TURNED_OFF, UNKNOWN_CONNECTION
 from selectai.appdb.models import QueryRun
 from selectai.connections.registry import NoAccess, UnknownConnection
+from selectai.query.context import query_context_for
 from selectai.query.estimate import describe_duration
 from selectai.query.parse import QueryRejected
 from selectai.query.runner import QueryFailed
@@ -88,14 +88,22 @@ async def direct_run_context(
 ) -> QueryContext:
     """The user's access to the database as it is now. 404 for an unknown database, 403 without access, 409 if off."""
     try:
-        ctx = (await build_tool_context(app_state, user, connection_id, conversation_id)).query
+        async with app_state.session_factory() as session:
+            ctx = await query_context_for(
+                session,
+                user.id,
+                user.role,
+                connection_id,
+                conversation_id=conversation_id,
+                saved_query_id=saved_query_id,
+            )
     except NoAccess:
         raise HTTPException(403, NO_ACCESS) from None
     except UnknownConnection:
         raise HTTPException(404, UNKNOWN_CONNECTION) from None
     if ctx.connection.status == "disabled":
         raise HTTPException(409, TURNED_OFF)
-    return replace(ctx, saved_query_id=saved_query_id)
+    return ctx
 
 
 async def approve_and_start(

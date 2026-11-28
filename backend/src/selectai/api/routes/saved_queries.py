@@ -11,15 +11,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from selectai.agent.specs import ChartSpec, chart_problems
-from selectai.api.deps import CurrentUser, SignedIn, get_session, owned_conversation
+from selectai.agent.specs import ChartSpec
+from selectai.api.deps import CurrentUser, SignedIn, get_session
 from selectai.api.redact import redact_for
-from selectai.api.routes.conversations import NO_ANSWER, Question
+from selectai.api.routes.conversations import Question
 from selectai.api.runs import RunView, approve_and_start, direct_run_context, run_view
-from selectai.api.views import current_chart, current_result_id
+from selectai.api.saving import saved_query_from_turn
 from selectai.appdb.models import SavedQuery
 from selectai.appdb.saved_queries import (
-    create_saved_query,
     delete_saved_query,
     get_saved_query,
     list_saved_queries,
@@ -32,7 +31,6 @@ router = APIRouter(prefix="/saved-queries", tags=["saved queries"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 NOT_FOUND = "Saved query not found."
-NOTHING_TO_SAVE = "This answer has no query to save."
 SQL_ADMINS_ONLY = "Only admins can edit SQL."
 
 
@@ -63,27 +61,9 @@ class SavedQueryOut(BaseModel):
 
 @router.post("", status_code=201)
 async def save_answer(body: SaveTurn, request: Request, user: SignedIn, session: Session) -> dict:
-    """Save what the turn shows now: the edited query and the changed chart, if there are any, without its highlight."""
+    """Save what the turn shows now (see saved_query_from_turn)."""
     store = request.app.state.store
-    row = await owned_conversation(request.app.state, user, body.conversation_id)
-    turn = next((t for t in await store.answered_turns(row.id) if t["turn"] == body.turn), None)
-    if turn is None:
-        raise HTTPException(404, NO_ANSWER)
-
-    result_id = current_result_id(row, body.turn, turn["answer"])
-    query = await store.query_details(result_id) if result_id else None
-    if query is None:
-        raise HTTPException(409, NOTHING_TO_SAVE)
-
-    chart = current_chart(row, body.turn, turn["answer"])
-    columns = (await store.results_for(row.id)).get(result_id, [])
-    if chart is not None:
-        # A later run can mark another point, and the note was written for this one.
-        chart = {**chart, "highlight": None}
-        if chart_problems(ChartSpec.model_validate(chart), columns):
-            chart = None  # Select AI's pick, after an SQL edit changed the columns: the page can't draw it either.
-    saved = await create_saved_query(session, user.id, row.connection_id, turn["question"], query["sql"], chart)
-    return _out(user, saved)
+    return _out(user, await saved_query_from_turn(session, store, user, body.conversation_id, body.turn))
 
 
 @router.get("")

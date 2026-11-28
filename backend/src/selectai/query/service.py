@@ -40,6 +40,7 @@ class QueryContext:
     policy: AccessPolicy
     conversation_id: uuid.UUID | None
     saved_query_id: uuid.UUID | None = None  # set when a saved query is rerun
+    report_id: uuid.UUID | None = None  # set when a dashboard report is refreshed
 
 
 class CheckOutcome(BaseModel):
@@ -339,6 +340,7 @@ class QueryService:
             # A rejected query never got through preparation, so it read no tables.
             tables=prep.tables if prep else [],
             saved_query_id=ctx.saved_query_id,
+            report_id=ctx.report_id,
             **fields,
         )
         async with self.session_factory() as session:
