@@ -1,5 +1,6 @@
-"""The app tables: 11 from phase 1 (migrations/versions/0001_phase1.py) and 4 from phase 2
-(0002_phase2.py), which also adds columns to phase 1 tables. Keep the models and migrations in step."""
+"""The app tables: 11 from phase 1 (migrations/versions/0001_phase1.py), 4 from phase 2 (0002_phase2.py)
+and 4 from phase 3 (0003_phase3.py). Phases 2 and 3 also add columns to earlier tables. Keep the models and
+migrations in step."""
 
 import uuid
 from datetime import datetime
@@ -231,6 +232,7 @@ class QueryRun(Base):
     saved_query_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("saved_queries.id", ondelete="SET NULL")
     )
+    report_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("reports.id", ondelete="SET NULL"))
 
 
 class Approval(Base):
@@ -263,6 +265,11 @@ class SavedQuery(Base):
     sql: Mapped[str]
     chart_spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # The answer it was saved from, if any. The conversation may be gone.
+    source_conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL")
+    )
+    source_turn: Mapped[int | None]
 
 
 class Feedback(Base):
@@ -301,3 +308,62 @@ class VerifiedExample(Base):
     tables: Mapped[list[str]]
     source: Mapped[str]
     approved_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+
+
+class Dashboard(Base):
+    """A named page of reports on one connection. Only its owner changes it."""
+
+    __tablename__ = "dashboards"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_DEFAULT)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id"))
+    name: Mapped[str]
+    folder: Mapped[str] = mapped_column(server_default="")
+    schedule: Mapped[str | None]  # 5-field cron in settings.app_timezone; NULL means refreshed by hand
+    insights_on: Mapped[bool] = mapped_column(server_default=text("true"))
+    next_refresh_at: Mapped[datetime | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class DashboardShare(Base):
+    """A person who may view a dashboard and comment on its reports."""
+
+    __tablename__ = "dashboard_shares"
+
+    dashboard_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dashboards.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class Report(Base):
+    """A saved query on a dashboard, with its chart, its place in the grid and its latest result."""
+
+    __tablename__ = "reports"
+    __table_args__ = (
+        CheckConstraint("refresh_mode IN ('with_dashboard', 'manual')", name="ck_reports_refresh_mode"),
+        CheckConstraint("status IN ('new', 'refreshing', 'ok', 'needs_approval', 'failed')", name="ck_reports_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_DEFAULT)
+    dashboard_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dashboards.id", ondelete="CASCADE"))
+    saved_query_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("saved_queries.id", ondelete="RESTRICT"))
+    name: Mapped[str]
+    chart_spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    grid: Mapped[dict[str, int]] = mapped_column(JSONB)  # {"x", "y", "w", "h"} in grid cells
+    refresh_mode: Mapped[str] = mapped_column(server_default="with_dashboard")
+    status: Mapped[str] = mapped_column(server_default="new")
+    status_detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    last_run_id: Mapped[uuid.UUID | None]  # a query_runs id, without a foreign key
+    last_result_id: Mapped[uuid.UUID | None]
+    last_refreshed_at: Mapped[datetime | None]
+    refresh_started_at: Mapped[datetime | None]
+    insight: Mapped[str | None]
+
+
+class ReportComment(Base):
+    __tablename__ = "report_comments"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=UUID_DEFAULT)
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    body: Mapped[str]
