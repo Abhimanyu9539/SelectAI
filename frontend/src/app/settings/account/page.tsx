@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Avatar } from "@/components/Avatar";
+import { RoleBadge } from "@/components/RoleBadge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,9 +37,16 @@ export default function AccountPage() {
     <section>
       <h2 className="font-heading text-2xl font-semibold">My account</h2>
       {me.data && (
-        <p className="mt-1 text-muted-foreground">
-          Signed in as {me.data.name} ({me.data.email}).
-        </p>
+        <div className="mt-4 flex max-w-md items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+          <Avatar name={me.data.name} className="size-12 text-base" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 font-semibold">
+              <span className="truncate">{me.data.name}</span>
+              <RoleBadge role={me.data.role} />
+            </p>
+            <p className="mt-0.5 truncate text-sm text-muted-foreground">{me.data.email}</p>
+          </div>
+        </div>
       )}
       <form onSubmit={changePassword} className="mt-4 max-w-md space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
         <h3 className="font-semibold">Change password</h3>

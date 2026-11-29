@@ -20,6 +20,7 @@ import { apiFetch, useMe } from "@/lib/api";
 import { engineName, timeAgo } from "@/lib/format";
 import type { AdminConnection } from "@/lib/types";
 import { useSubmit } from "@/lib/useSubmit";
+import { cn } from "@/lib/utils";
 
 export default function ConnectionsPage() {
   const me = useMe();
@@ -114,7 +115,12 @@ function ConnectionRow({ connection }: { connection: AdminConnection }) {
         )}
       </td>
       <td className="px-4 py-3">{engineName(connection.engine)}</td>
-      <td className="px-4 py-3">{off ? "Off" : "On"}</td>
+      <td className="px-4 py-3">
+        <span className={cn("flex items-center gap-2", off ? "text-muted-foreground" : "text-emerald-700")}>
+          <span aria-hidden className={cn("size-2 rounded-full", off ? "bg-slate-400" : "bg-emerald-500")} />
+          {off ? "Off" : "On"}
+        </span>
+      </td>
       <td className="px-4 py-3">{connection.table_count}</td>
       <td className="px-4 py-3 whitespace-nowrap">
         {connection.last_synced_at ? (

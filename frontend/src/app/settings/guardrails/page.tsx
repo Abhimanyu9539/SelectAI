@@ -34,18 +34,20 @@ export default function GuardrailsPage() {
       <section>
         <h2 className="font-heading text-2xl font-semibold">Guardrails</h2>
         <p className="mt-1 text-muted-foreground">These limits apply to every question and can&rsquo;t be changed here.</p>
-        <ul className="mt-4 divide-y rounded-2xl border bg-card shadow-sm">
+        <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            `${fixed.row_cap.toLocaleString()} rows returned`,
-            `${duration(fixed.normal_timeout_s)} timeout`,
-            `${duration(fixed.approved_timeout_s)} for approved large queries`,
-            `Claude sees up to ${fixed.preview_rows} rows`,
-          ].map((limit) => (
-            <li key={limit} className="px-5 py-3">
-              {limit}
-            </li>
+            { label: "Rows returned", value: fixed.row_cap.toLocaleString(), note: "at most" },
+            { label: "Timeout", value: duration(fixed.normal_timeout_s), note: "for most queries" },
+            { label: "Longer timeout", value: duration(fixed.approved_timeout_s), note: "for approved large queries" },
+            { label: "Rows Claude sees", value: fixed.preview_rows, note: "at most" },
+          ].map(({ label, value, note }) => (
+            <div key={label} className="rounded-2xl border bg-card p-4 shadow-sm">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="mt-1 font-heading text-2xl font-semibold">{value}</dd>
+              <dd className="mt-1 text-sm text-muted-foreground">{note}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
 
       <section>

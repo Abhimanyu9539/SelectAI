@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
+import { Avatar } from "@/components/Avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,8 +24,8 @@ import type { ManagedUser, Role } from "@/lib/types";
 import { useSubmit } from "@/lib/useSubmit";
 
 const ROLES: { value: Role; label: string }[] = [
-  { value: "staff", label: "staff" },
-  { value: "admin", label: "admin" },
+  { value: "staff", label: "Staff" },
+  { value: "admin", label: "Admin" },
 ];
 
 export default function UsersPage() {
@@ -60,7 +61,7 @@ export default function UsersPage() {
         <table className="w-full text-sm">
           <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
             <tr>
-              {["Email", "Name", "Role", "Active"].map((heading) => (
+              {["User", "Role", "Active"].map((heading) => (
                 <th key={heading} scope="col" className="px-4 py-2.5 font-medium">
                   {heading}
                 </th>
@@ -104,14 +105,19 @@ function UserRow({ user, onReset }: { user: ManagedUser; onReset: () => void }) 
   return (
     <tr className="border-t">
       <td className="px-4 py-3">
-        {user.email}
+        <div className="flex items-center gap-3">
+          <Avatar name={user.name} />
+          <div className="min-w-0">
+            <p className="font-medium">{user.name}</p>
+            <p className="text-muted-foreground">{user.email}</p>
+          </div>
+        </div>
         {error && (
           <p role="alert" className="mt-1 text-destructive">
             {error}
           </p>
         )}
       </td>
-      <td className="px-4 py-3">{user.name}</td>
       <td className="px-4 py-3">
         <RoleSelect
           label={`Role of ${user.email}`}

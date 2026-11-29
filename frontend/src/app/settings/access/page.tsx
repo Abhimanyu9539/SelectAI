@@ -329,7 +329,7 @@ function AddUserRule({ connectionId, rows, users }: { connectionId: string; rows
   }
 
   return (
-    <div className="rounded-2xl border border-dashed p-5 text-sm">
+    <div className="rounded-2xl border border-dashed border-input p-5 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <Select items={items} value={userId} onValueChange={setUserId}>
           <SelectTrigger aria-label="User" className="w-72 bg-card data-[size=default]:h-9">
