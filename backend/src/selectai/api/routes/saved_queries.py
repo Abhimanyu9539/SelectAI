@@ -9,6 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from selectai.agent.specs import ChartSpec
@@ -32,6 +33,7 @@ router = APIRouter(prefix="/saved-queries", tags=["saved queries"])
 Session = Annotated[AsyncSession, Depends(get_session)]
 NOT_FOUND = "Saved query not found."
 SQL_ADMINS_ONLY = "Only admins can edit SQL."
+ON_A_DASHBOARD = "This query is on a dashboard. Remove the report first."
 
 
 class SaveTurn(BaseModel):
@@ -94,7 +96,10 @@ async def change(saved_query_id: uuid.UUID, body: SavedQueryChange, user: Signed
 @router.delete("/{saved_query_id}", status_code=204)
 async def delete(saved_query_id: uuid.UUID, user: SignedIn, session: Session) -> None:
     saved = await _owned(session, user, saved_query_id)
-    await delete_saved_query(session, saved.id)
+    try:
+        await delete_saved_query(session, saved.id)
+    except IntegrityError:  # reports is the only table that holds on to a saved query
+        raise HTTPException(409, ON_A_DASHBOARD) from None
 
 
 @router.post("/{saved_query_id}/run")

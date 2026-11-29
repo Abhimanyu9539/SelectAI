@@ -45,3 +45,14 @@ async def can_see_data(session: AsyncSession, user_id: uuid.UUID, role: str, das
     except (NoAccess, QueryRejected):
         return False
     return can_see_tables(policy, tables)
+
+
+async def first_hidden_table(
+    session: AsyncSession, user_id: uuid.UUID, role: str, connection_id: str, tables: set[str]
+) -> str | None:
+    """The first of these tables, by name, that the user may not see. None if they may see them all."""
+    try:
+        policy = await get_policy(session, user_id, role, connection_id)
+    except NoAccess:
+        return min(tables, default=None)
+    return min((t for t in tables if not can_see_tables(policy, {t})), default=None)

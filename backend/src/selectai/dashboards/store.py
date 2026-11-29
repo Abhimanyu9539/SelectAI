@@ -1,12 +1,43 @@
-"""Dashboards in the app database: the dashboards themselves, their reports, share lists and comment counts."""
+"""Dashboards in the app database: the dashboards themselves, their reports, share lists and comment counts.
+
+Also where a new report goes on the grid.
+"""
 
 import uuid
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from selectai.appdb.models import Dashboard, DashboardShare, Report, ReportComment
+from selectai.agent.specs import ChartSpec
+from selectai.appdb.models import Dashboard, DashboardShare, Report, ReportComment, User
+
+
+@dataclass(frozen=True)
+class GridItem:
+    """A report's box, in grid cells from the top left."""
+
+    x: int
+    y: int
+    w: int
+    h: int
+
+
+def default_size(chart: ChartSpec | None) -> tuple[int, int]:
+    """The width and height a new report starts with."""
+    return (3, 2) if chart is not None and chart.type == "kpi" else (6, 6)
+
+
+def next_slot(items: list[GridItem], w: int, h: int, cols: int = 12) -> tuple[int, int]:
+    """The first free place for a w×h box: the top row first, then from the left. Below everything if no gap fits."""
+    bottom = max((i.y + i.h for i in items), default=0)
+    for y in range(bottom):
+        for x in range(cols - w + 1):
+            if not any(x < i.x + i.w and i.x < x + w and y < i.y + i.h and i.y < y + h for i in items):
+                return x, y
+    return 0, bottom
 
 
 async def create_dashboard(
@@ -51,6 +82,38 @@ async def delete_dashboard(session: AsyncSession, id: uuid.UUID) -> None:
         await session.commit()
 
 
+async def create_report(
+    session: AsyncSession,
+    dashboard_id: uuid.UUID,
+    saved_query_id: uuid.UUID,
+    name: str,
+    chart_spec: dict[str, Any] | None,
+    grid: dict[str, int],
+    refresh_mode: str,
+    *,
+    status: str,
+    last_run_id: uuid.UUID | None = None,
+    last_result_id: uuid.UUID | None = None,
+    last_refreshed_at: datetime | None = None,
+) -> Report:
+    report = Report(
+        dashboard_id=dashboard_id,
+        saved_query_id=saved_query_id,
+        name=name,
+        chart_spec=chart_spec,
+        grid=grid,
+        refresh_mode=refresh_mode,
+        status=status,
+        last_run_id=last_run_id,
+        last_result_id=last_result_id,
+        last_refreshed_at=last_refreshed_at,
+    )
+    session.add(report)
+    await session.commit()
+    await session.refresh(report)  # loads the server defaults
+    return report
+
+
 async def list_reports(session: AsyncSession, dashboard_id: uuid.UUID) -> list[Report]:
     """The dashboard's reports, the oldest first. Their grids say where each one goes."""
     query = select(Report).where(Report.dashboard_id == dashboard_id)
@@ -61,6 +124,12 @@ async def share_user_ids(session: AsyncSession, dashboard_id: uuid.UUID) -> list
     return list(
         await session.scalars(select(DashboardShare.user_id).where(DashboardShare.dashboard_id == dashboard_id))
     )
+
+
+async def shared_users(session: AsyncSession, dashboard_id: uuid.UUID) -> list[User]:
+    """The people on the share list, by name."""
+    query = select(User).join(DashboardShare, DashboardShare.user_id == User.id)
+    return list(await session.scalars(query.where(DashboardShare.dashboard_id == dashboard_id).order_by(User.name)))
 
 
 async def comment_counts(session: AsyncSession, dashboard_id: uuid.UUID) -> dict[uuid.UUID, int]:

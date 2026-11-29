@@ -33,7 +33,8 @@ from selectai.dashboards.store import (
 router = APIRouter(prefix="/dashboards", tags=["dashboards"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+MAX_NAME = 80
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME)]
 Folder = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
 
 

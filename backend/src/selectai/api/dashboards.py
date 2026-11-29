@@ -13,12 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from selectai.api.deps import CurrentUser
 from selectai.appdb.models import Connection, Dashboard, Report, SavedQuery, User
-from selectai.dashboards.access import can_see_data
-from selectai.dashboards.store import comment_counts, get_dashboard, list_reports, share_user_ids
+from selectai.connections.registry import get_connection
+from selectai.dashboards.access import can_see_data, first_hidden_table, report_tables
+from selectai.dashboards.store import comment_counts, get_dashboard, list_reports, share_user_ids, shared_users
+from selectai.query.parse import QueryRejected
 
 NOT_FOUND = "Dashboard not found."
 REFUSED = "You don't have access to the data on this dashboard."
 OWNER_ONLY = "Only the dashboard owner can change it."
+HIDDEN_DATA = "You don't have access to the data in this report."
 
 
 async def find_dashboard(session: AsyncSession, user: CurrentUser, dashboard_id: uuid.UUID) -> Dashboard:
@@ -42,6 +45,31 @@ async def view_or_raise(session: AsyncSession, user: CurrentUser, dashboard_id: 
 def require_owner(user: CurrentUser, dashboard: Dashboard) -> None:
     if dashboard.owner_id != user.id:
         raise HTTPException(403, OWNER_ONLY)
+
+
+async def require_fits(
+    session: AsyncSession, owner: CurrentUser, dashboard: Dashboard, connection_id: str, sql: str
+) -> None:
+    """Whether this query may go on the dashboard. A report closes it to anyone who can't see the report's tables.
+
+    422 for another database or SQL that doesn't pass the checks, 403 if the owner can't see one of the tables, and
+    409 if someone on the share list can't.
+    """
+    connection = await get_connection(session, dashboard.connection_id)
+    if connection_id != connection.id:
+        raise HTTPException(422, f"This dashboard uses {connection.name}. Pin answers from the same database.")
+    try:
+        tables = report_tables(sql, connection.dialect)
+    except QueryRejected as e:
+        raise HTTPException(422, e.message) from None
+
+    if await first_hidden_table(session, owner.id, owner.role, connection.id, tables):
+        raise HTTPException(403, HIDDEN_DATA)
+    for member in await shared_users(session, dashboard.id):
+        table = await first_hidden_table(session, member.id, member.role, connection.id, tables)
+        if table:
+            message = f"{member.name} can't see {table}, so this report can't go on a dashboard shared with them."
+            raise HTTPException(409, message)
 
 
 async def dashboard_summary(session: AsyncSession, user: CurrentUser, dashboard: Dashboard) -> dict[str, Any]:
