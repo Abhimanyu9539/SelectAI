@@ -1,3 +1,5 @@
+import { ArrowUpRight } from "lucide-react";
+
 type Props = {
   suggestions: string[];
   onPick: (question: string) => void;
@@ -19,9 +21,13 @@ export function SuggestedQuestions({ suggestions, onPick, disabled }: Props) {
               type="button"
               onClick={() => onPick(question)}
               disabled={disabled}
-              className="h-full w-full rounded-xl border bg-card px-5 py-4 text-left transition-colors outline-none hover:border-primary/40 hover:bg-primary/5 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
+              className="group flex h-full w-full items-start justify-between gap-4 rounded-xl border bg-card px-5 py-4 text-left shadow-sm transition-[border-color,box-shadow] outline-none hover:border-primary/50 hover:shadow-md focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
             >
               {question}
+              <ArrowUpRight
+                aria-hidden
+                className="mt-1 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+              />
             </button>
           </li>
         ))}

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { ConnectedDatabases } from "@/components/ConnectedDatabases";
-import { LogoMark } from "@/components/LogoMark";
 import { QuestionBox } from "@/components/QuestionBox";
 import { SuggestedQuestions } from "@/components/SuggestedQuestions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -52,17 +51,21 @@ export default function AskPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-14">
-      <LogoMark className="size-12 text-lg" />
-      <h1 className="mt-6 font-heading text-4xl font-semibold tracking-tight sm:text-5xl">
-        What do you want to know from your data?
-      </h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-        Ask in plain English. Select AI writes the SQL, runs it read-only on your database and
-        answers with a table and a chart.
-      </p>
+    <main>
+      {/* The top bar's navy runs on behind the heading, and the question box sits across its edge. */}
+      <div className="bg-slate-900 pt-10 pb-28 sm:pt-14">
+        <div className="mx-auto max-w-4xl px-6">
+          <h1 className="max-w-[22ch] font-heading text-4xl font-semibold tracking-tight text-balance text-white sm:text-5xl">
+            What do you want to know from your data?
+          </h1>
+          <p className="mt-4 max-w-2xl text-lg text-slate-300">
+            Ask in plain English. Select AI writes the SQL, runs it read-only on your database and
+            answers with a table and a chart.
+          </p>
+        </div>
+      </div>
 
-      <div className="mt-10">
+      <div className="mx-auto -mt-18 max-w-4xl px-6 pb-14">
         <QuestionBox
           connections={list}
           connectionId={connectionId}
@@ -75,28 +78,40 @@ export default function AskPage() {
             <AlertDescription>{ask.error.message}</AlertDescription>
           </Alert>
         )}
+
+        {current && (
+          <SuggestedQuestions
+            suggestions={current.suggestions}
+            onPick={askOnce}
+            disabled={busy}
+          />
+        )}
+
+        {connections.isPending && <LoadingCards />}
+        {connections.error && (
+          <Alert variant="destructive" className="mt-10">
+            <AlertDescription>Couldn&apos;t load your databases: {connections.error.message}</AlertDescription>
+          </Alert>
+        )}
+        {connections.data && <ConnectedDatabases connections={connections.data} />}
+
+        <p className="mt-10 flex items-center gap-2 text-sm text-muted-foreground">
+          <ShieldCheck aria-hidden className="size-4 shrink-0" />
+          Read-only access. Select AI only runs SELECT queries, so it can&apos;t change your data.
+        </p>
       </div>
-
-      {current && (
-        <SuggestedQuestions
-          suggestions={current.suggestions}
-          onPick={askOnce}
-          disabled={busy}
-        />
-      )}
-
-      {connections.isPending && <p className="mt-10 text-muted-foreground">Loading your databases…</p>}
-      {connections.error && (
-        <Alert variant="destructive" className="mt-10">
-          <AlertDescription>Couldn&apos;t load your databases: {connections.error.message}</AlertDescription>
-        </Alert>
-      )}
-      {connections.data && <ConnectedDatabases connections={connections.data} />}
-
-      <p className="mt-10 flex items-center gap-2 text-sm text-muted-foreground">
-        <ShieldCheck aria-hidden className="size-4 shrink-0" />
-        Read-only access. Select AI only runs SELECT queries, so it can&apos;t change your data.
-      </p>
     </main>
+  );
+}
+
+/** Empty cards where the suggested questions will be, so the page doesn't jump when they arrive. */
+function LoadingCards() {
+  return (
+    <div role="status" className="mt-10 grid gap-3 pt-8 sm:grid-cols-2">
+      <span className="sr-only">Loading your databases…</span>
+      {[1, 2, 3, 4].map((card) => (
+        <div key={card} className="h-20 rounded-xl border bg-card motion-safe:animate-pulse" />
+      ))}
+    </div>
   );
 }

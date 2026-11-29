@@ -18,7 +18,7 @@ export function ConnectedDatabases({ connections }: { connections: Connection[] 
           {connections.map((c) => {
             const ok = c.status === "ok";
             return (
-              <li key={c.id} className="flex items-center gap-4 rounded-xl border bg-card px-5 py-4">
+              <li key={c.id} className="flex items-center gap-4 rounded-xl border bg-card px-5 py-4 shadow-sm">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Database aria-hidden className="size-5" />
                 </span>
@@ -28,9 +28,9 @@ export function ConnectedDatabases({ connections }: { connections: Connection[] 
                     {engineName(c.engine)} · {c.table_count} {c.table_count === 1 ? "table" : "tables"}
                   </p>
                 </div>
-                <span className={cn("flex items-center gap-2 text-sm", ok ? "text-emerald-700" : "text-amber-700")}>
-                  <span aria-hidden className={cn("size-2 rounded-full", ok ? "bg-emerald-500" : "bg-amber-500")} />
-                  {ok ? "Connected" : c.status}
+                <span className={cn("flex items-center gap-2 text-sm", ok ? "text-emerald-700" : "text-muted-foreground")}>
+                  <span aria-hidden className={cn("size-2 rounded-full", ok ? "bg-emerald-500" : "bg-slate-400")} />
+                  {ok ? "Connected" : "Off"}
                 </span>
               </li>
             );

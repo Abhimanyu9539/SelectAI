@@ -33,9 +33,9 @@ export function QuestionBox({ connections, connectionId, onConnectionChange, onA
         event.preventDefault();
         submit();
       }}
-      className="rounded-2xl border bg-card p-5 shadow-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
+      className="overflow-hidden rounded-2xl border bg-card shadow-lg shadow-slate-900/10 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
     >
-      <label htmlFor="question" className="text-sm font-medium text-muted-foreground">
+      <label htmlFor="question" className="block px-5 pt-5 text-sm font-medium text-muted-foreground">
         Your question
       </label>
       <textarea
@@ -53,16 +53,16 @@ export function QuestionBox({ connections, connectionId, onConnectionChange, onA
         maxLength={2000}
         autoFocus
         placeholder="e.g. Which mill had the most downtime in the last 7 days?"
-        className="mt-2 w-full resize-none bg-transparent text-lg outline-none placeholder:text-muted-foreground/70"
+        className="block w-full resize-none bg-transparent px-5 pt-2 pb-4 text-lg outline-none placeholder:text-muted-foreground/70"
       />
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t bg-muted/60 px-5 py-3">
         <Select
           items={items}
           value={connectionId}
           onValueChange={(id) => id && onConnectionChange(id)}
           disabled={connections.length === 0}
         >
-          <SelectTrigger aria-label="Database" className="h-10 min-w-52 bg-background px-3">
+          <SelectTrigger aria-label="Database" className="min-w-52 bg-card px-3 data-[size=default]:h-10">
             <Database aria-hidden className="text-muted-foreground" />
             <SelectValue placeholder="No database" />
           </SelectTrigger>
