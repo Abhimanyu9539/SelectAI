@@ -49,7 +49,7 @@
 }
 
 :root {
-  /* From the mockups: grey page, navy text, blue actions. */
+  /* From the mockups: grey page, navy text, blue actions, and greys with a little blue in them. */
   --background: oklch(0.967 0.003 264.542);
   --foreground: oklch(0.208 0.042 265.755);
   --card: oklch(1 0 0);
@@ -58,15 +58,15 @@
   --popover-foreground: oklch(0.208 0.042 265.755);
   --primary: oklch(0.546 0.245 262.881);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.968 0.007 247.896);
+  --secondary-foreground: oklch(0.279 0.041 260.031);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.446 0.043 257.281);
+  --accent: oklch(0.968 0.007 247.896);
+  --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: oklch(0.915 0.013 255.508);
+  --input: oklch(0.869 0.022 252.894);
   --ring: oklch(0.623 0.214 259.815);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -127,6 +127,9 @@
   }
   html {
     @apply font-sans;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
   }
 }
 /* The sign-in page's steps rise into place once (used as motion-safe:animate-[rise-in_...]). */

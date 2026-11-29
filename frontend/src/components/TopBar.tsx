@@ -1,20 +1,18 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { AccountMenu } from "@/components/AccountMenu";
 import { LogoMark } from "@/components/LogoMark";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { apiFetch, useMe } from "@/lib/api";
+import { useMe } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/ask", label: "Ask" },
   { href: "/history", label: "History" },
   { href: "/saved", label: "Saved" },
-  { href: "/settings", label: "Settings" },
 ];
 
 export function TopBar() {
@@ -27,16 +25,7 @@ export function TopBar() {
 
 function SignedInBar({ pathname }: { pathname: string }) {
   const me = useMe();
-
-  async function signOut() {
-    try {
-      await apiFetch("/auth/logout", { method: "POST" });
-    } finally {
-      // A full page load, so nothing of this user's stays in memory.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/login";
-    }
-  }
+  const inSettings = pathname.startsWith("/settings");
 
   return (
     <header className="bg-slate-900 text-slate-300">
@@ -63,24 +52,22 @@ function SignedInBar({ pathname }: { pathname: string }) {
             </Link>
           );
         })}
-        {me.data && (
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <span className="hidden max-w-48 truncate text-sm text-white sm:inline">{me.data.name}</span>
-            <Badge variant={me.data.role === "admin" ? "default" : "secondary"} className="hidden sm:inline-flex">
-              {me.data.role}
-            </Badge>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={signOut}
-              className="text-slate-300 hover:bg-slate-800 hover:text-white"
-            >
-              {/* On a phone only the icon fits next to the links. */}
-              <LogOut aria-hidden className="sm:hidden" />
-              <span className="sr-only sm:not-sr-only">Sign out</span>
-            </Button>
-          </div>
-        )}
+        {/* About the app and the person, not the data, so apart from the links above. */}
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <Link
+            href="/settings"
+            aria-label="Settings"
+            title="Settings"
+            aria-current={inSettings ? "page" : undefined}
+            className={cn(
+              "flex size-10 items-center justify-center rounded-lg transition-colors outline-none hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
+              inSettings && "bg-slate-800 text-white",
+            )}
+          >
+            <Settings aria-hidden className="size-5" />
+          </Link>
+          {me.data && <AccountMenu user={me.data} />}
+        </div>
       </nav>
     </header>
   );
