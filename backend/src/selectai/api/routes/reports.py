@@ -1,4 +1,7 @@
-"""Reports: put an answer or a saved query on a dashboard. Only the dashboard's owner changes its reports."""
+"""Reports: put an answer or a saved query on a dashboard, then change or remove it.
+
+Only the dashboard's owner changes its reports. PUT /dashboards/{id}/layout arranges them.
+"""
 
 import uuid
 from typing import Annotated, Any, Literal, Self
@@ -8,8 +11,14 @@ from pydantic import BaseModel, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from selectai.agent.specs import ChartSpec
-from selectai.api.dashboards import report_view, require_fits, require_owner, view_or_raise
+from selectai.agent.specs import ChartSpec, chart_problems
+from selectai.api.dashboards import (
+    report_view,
+    require_fits,
+    require_owner,
+    view_or_raise,
+    view_report_or_raise,
+)
 from selectai.api.deps import CurrentUser, SignedIn, get_session
 from selectai.api.redact import redact_for
 from selectai.api.routes.dashboards import MAX_NAME, Name
@@ -17,11 +26,21 @@ from selectai.api.routes.saved_queries import NOT_FOUND as NO_SAVED_QUERY
 from selectai.api.saving import save_shown_query, shown_query
 from selectai.appdb.models import Dashboard, QueryRun, SavedQuery
 from selectai.appdb.saved_queries import get_saved_query
-from selectai.dashboards.store import GridItem, create_report, default_size, list_reports, next_slot
+from selectai.dashboards.store import (
+    GridItem,
+    comment_counts,
+    create_report,
+    default_size,
+    delete_report,
+    list_reports,
+    next_slot,
+    update_report,
+)
 
 router = APIRouter(tags=["reports"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+RefreshMode = Literal["with_dashboard", "manual"]
 
 
 class ReportIn(BaseModel):
@@ -31,7 +50,7 @@ class ReportIn(BaseModel):
     turn: int | None = None
     saved_query_id: uuid.UUID | None = None
     name: Name | None = None
-    refresh_mode: Literal["with_dashboard", "manual"] = "with_dashboard"
+    refresh_mode: RefreshMode = "with_dashboard"
 
     @model_validator(mode="after")
     def _one_source(self) -> Self:
@@ -39,6 +58,14 @@ class ReportIn(BaseModel):
         if given not in ([True, True, False], [False, False, True]):
             raise ValueError("Give either conversation_id and turn, or saved_query_id.")
         return self
+
+
+class ReportChange(BaseModel):
+    """Only the fields sent are changed, so the defaults are never used. A null chart_spec shows the table only."""
+
+    name: Name = ""
+    chart_spec: ChartSpec | None = None
+    refresh_mode: RefreshMode = "with_dashboard"
 
 
 @router.post("/dashboards/{dashboard_id}/reports", status_code=201)
@@ -66,6 +93,29 @@ async def add_report(
         **result,
     )
     return redact_for(user.role, report_view(report, saved, comment_count=0))
+
+
+@router.patch("/reports/{report_id}")
+async def change(report_id: uuid.UUID, body: ReportChange, request: Request, user: SignedIn, session: Session) -> dict:
+    report, dashboard = await view_report_or_raise(session, user, report_id)
+    require_owner(user, dashboard)
+    if body.chart_spec is not None and report.last_result_id is not None:
+        # Without a result, or once it has expired, there is nothing to check the chart against.
+        result = await request.app.state.results.get(str(report.last_result_id))
+        problems = chart_problems(body.chart_spec, [c.name for c in result.columns]) if result else []
+        if problems:
+            raise HTTPException(422, " ".join(problems))
+    report = await update_report(session, report.id, **body.model_dump(mode="json", exclude_unset=True))
+    saved = await get_saved_query(session, report.saved_query_id)
+    comments = await comment_counts(session, dashboard.id)
+    return redact_for(user.role, report_view(report, saved, comments.get(report.id, 0)))
+
+
+@router.delete("/reports/{report_id}", status_code=204)
+async def delete(report_id: uuid.UUID, user: SignedIn, session: Session) -> None:
+    report, dashboard = await view_report_or_raise(session, user, report_id)
+    require_owner(user, dashboard)
+    await delete_report(session, report.id)
 
 
 async def _from_answer(

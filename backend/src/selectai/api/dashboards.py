@@ -15,31 +15,53 @@ from selectai.api.deps import CurrentUser
 from selectai.appdb.models import Connection, Dashboard, Report, SavedQuery, User
 from selectai.connections.registry import get_connection
 from selectai.dashboards.access import can_see_data, first_hidden_table, report_tables
-from selectai.dashboards.store import comment_counts, get_dashboard, list_reports, share_user_ids, shared_users
+from selectai.dashboards.store import (
+    comment_counts,
+    get_dashboard,
+    get_report,
+    list_reports,
+    share_user_ids,
+    shared_users,
+)
 from selectai.query.parse import QueryRejected
 
 NOT_FOUND = "Dashboard not found."
+NO_REPORT = "Report not found."
 REFUSED = "You don't have access to the data on this dashboard."
 OWNER_ONLY = "Only the dashboard owner can change it."
 HIDDEN_DATA = "You don't have access to the data in this report."
 
 
-async def find_dashboard(session: AsyncSession, user: CurrentUser, dashboard_id: uuid.UUID) -> Dashboard:
+async def find_dashboard(
+    session: AsyncSession, user: CurrentUser, dashboard_id: uuid.UUID, not_found: str = NOT_FOUND
+) -> Dashboard:
     """404 unless the user owns it or is on its share list. Before showing any data, use view_or_raise."""
     dashboard = await get_dashboard(session, dashboard_id)
     if dashboard is None or (
         dashboard.owner_id != user.id and user.id not in await share_user_ids(session, dashboard_id)
     ):
-        raise HTTPException(404, NOT_FOUND)
+        raise HTTPException(404, not_found)
     return dashboard
 
 
-async def view_or_raise(session: AsyncSession, user: CurrentUser, dashboard_id: uuid.UUID) -> Dashboard:
+async def view_or_raise(
+    session: AsyncSession, user: CurrentUser, dashboard_id: uuid.UUID, not_found: str = NOT_FOUND
+) -> Dashboard:
     """Like find_dashboard, and 403 unless the user, owner included, may see every table its reports use."""
-    dashboard = await find_dashboard(session, user, dashboard_id)
+    dashboard = await find_dashboard(session, user, dashboard_id, not_found)
     if not await can_see_data(session, user.id, user.role, dashboard):
         raise HTTPException(403, REFUSED)
     return dashboard
+
+
+async def view_report_or_raise(
+    session: AsyncSession, user: CurrentUser, report_id: uuid.UUID
+) -> tuple[Report, Dashboard]:
+    """The report and its dashboard, by view_or_raise's rule. A stranger gets the same 404 as for no report at all."""
+    report = await get_report(session, report_id)
+    if report is None:
+        raise HTTPException(404, NO_REPORT)
+    return report, await view_or_raise(session, user, report.dashboard_id, NO_REPORT)
 
 
 def require_owner(user: CurrentUser, dashboard: Dashboard) -> None:

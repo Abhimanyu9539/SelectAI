@@ -3,7 +3,7 @@
 import pytest
 
 from selectai.agent.specs import ChartSpec
-from selectai.dashboards.store import GridItem, default_size, next_slot
+from selectai.dashboards.store import GridItem, default_size, fits_grid, next_slot
 from tests.fixtures.answers import GOOD_ANSWER
 
 FOUR_TILES = [GridItem(x, 0, 3, 2) for x in (0, 3, 6, 9)]
@@ -34,3 +34,22 @@ def test_a_kpi_tile_starts_smaller_than_other_reports():
     assert default_size(line.model_copy(update={"type": "kpi"})) == (3, 2)
     assert default_size(line) == (6, 6)
     assert default_size(None) == (6, 6)
+
+
+@pytest.mark.parametrize(
+    "x, y, w, h, fits",
+    [
+        (0, 0, 1, 1, True),
+        (0, 0, 12, 20, True),
+        (9, 500, 3, 2, True),
+        (-1, 0, 3, 2, False),
+        (0, -1, 3, 2, False),
+        (0, 0, 0, 2, False),
+        (0, 0, 13, 2, False),
+        (8, 0, 6, 2, False),
+        (0, 0, 3, 0, False),
+        (0, 0, 3, 21, False),
+    ],
+)
+def test_a_box_must_fit_the_grid(x, y, w, h, fits):
+    assert fits_grid(GridItem(x, y, w, h)) is fits

@@ -1,4 +1,4 @@
-"""Dashboards: make, list, view, change and delete them, and read their reports' results.
+"""Dashboards: make, list, view, change, arrange and delete them, and read their reports' results.
 
 Only the owner changes a dashboard. The people on its share list view it, and staff never get a report's SQL.
 """
@@ -6,7 +6,7 @@ Only the owner changes a dashboard. The people on its share list view it, and st
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,10 +23,13 @@ from selectai.api.routes.results import result_response
 from selectai.api.runs import direct_run_context
 from selectai.dashboards.access import can_see_data
 from selectai.dashboards.store import (
+    GridItem,
     create_dashboard,
     delete_dashboard,
+    fits_grid,
     list_dashboards_for,
     list_reports,
+    set_layout,
     update_dashboard,
 )
 
@@ -36,6 +39,8 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 MAX_NAME = 80
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME)]
 Folder = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
+INCOMPLETE_LAYOUT = "The layout must list every report once."
+OFF_GRID = "The layout doesn't fit the 12-column grid."
 
 
 class NewDashboard(BaseModel):
@@ -50,6 +55,14 @@ class DashboardChange(BaseModel):
     name: Name = ""
     folder: Folder = ""
     insights_on: bool = True
+
+
+class LayoutItem(BaseModel):
+    report_id: uuid.UUID
+    x: int
+    y: int
+    w: int
+    h: int
 
 
 @router.post("", status_code=201)
@@ -81,6 +94,22 @@ async def change(dashboard_id: uuid.UUID, body: DashboardChange, user: SignedIn,
     require_owner(user, dashboard)
     dashboard = await update_dashboard(session, dashboard.id, **body.model_dump(exclude_unset=True))
     return redact_for(user.role, await dashboard_view(session, user, dashboard))
+
+
+@router.put("/{dashboard_id}/layout")
+async def arrange(
+    dashboard_id: uuid.UUID, layout: list[LayoutItem], user: SignedIn, session: Session
+) -> list[LayoutItem]:
+    dashboard = await view_or_raise(session, user, dashboard_id)
+    require_owner(user, dashboard)
+    report_ids = {r.id for r in await list_reports(session, dashboard.id)}
+    grids = {i.report_id: GridItem(i.x, i.y, i.w, i.h) for i in layout}
+    if len(layout) != len(report_ids) or grids.keys() != report_ids:
+        raise HTTPException(422, INCOMPLETE_LAYOUT)
+    if not all(fits_grid(grid) for grid in grids.values()):
+        raise HTTPException(422, OFF_GRID)
+    await set_layout(session, dashboard.id, grids)
+    return layout
 
 
 @router.delete("/{dashboard_id}", status_code=204)
