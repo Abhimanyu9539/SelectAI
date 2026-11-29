@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Suspense, use, useEffect, useRef, useState } from "react";
 
 import { AnswerResult } from "@/components/AnswerResult";
+import { AnswerSteps } from "@/components/AnswerSteps";
 import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
@@ -17,7 +18,6 @@ import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails"
 import { SaveQueryButton } from "@/components/SaveQueryButton";
 import { ShareDialog } from "@/components/ShareDialog";
 import { SqlPanel } from "@/components/SqlPanel";
-import { StepChips } from "@/components/StepChips";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch, useResult } from "@/lib/api";
@@ -372,7 +372,8 @@ function Turn({
               {turn.clarify && " needs one detail"}
               {turn.approval && " is waiting for your go-ahead"}
             </p>
-            <StepChips steps={turn.steps} working={working} />
+            {/* A failed turn has its error where the answer would be. */}
+            <AnswerSteps steps={turn.steps} working={working} answered={Boolean(turn.answerText || turn.error)} />
             {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
             {turn.approval && <GoAheadCard conversationId={conversationId} request={turn.approval} reconnect={reconnect} />}
             {turn.answerText && <p className="whitespace-pre-wrap">{turn.answerText}</p>}
