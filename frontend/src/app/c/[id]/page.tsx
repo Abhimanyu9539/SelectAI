@@ -1,12 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Database, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
+import { Database, RotateCcw, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense, use, useEffect, useRef, useState } from "react";
 
+import { AnswerResult } from "@/components/AnswerResult";
 import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
-import { ChartView } from "@/components/ChartView";
 import { ClarifyCard } from "@/components/ClarifyCard";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { FeedbackButtons } from "@/components/FeedbackButtons";
@@ -14,7 +14,6 @@ import { FollowUpBox } from "@/components/FollowUpBox";
 import { GoAheadCard } from "@/components/GoAheadCard";
 import { LogoMark } from "@/components/LogoMark";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
-import { ResultTable } from "@/components/ResultTable";
 import { SaveQueryButton } from "@/components/SaveQueryButton";
 import { ShareDialog } from "@/components/ShareDialog";
 import { SqlPanel } from "@/components/SqlPanel";
@@ -23,11 +22,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch, useResult } from "@/lib/api";
 import type { TurnView } from "@/lib/events";
-import { kpiShowsWholeResult } from "@/lib/chart";
-import { defaultSpecFor } from "@/lib/chartSettings";
 import { engineName } from "@/lib/format";
 import { chartFor, effectiveResultId, isSqlEdited, type TurnOverride } from "@/lib/overrides";
-import type { AnswerSpec, ChartSpec, Connection, ConversationDetail, Rating, ResultColumn } from "@/lib/types";
+import type { ChartSpec, Connection, ConversationDetail, Rating, ResultColumn } from "@/lib/types";
 import { useConversationStream } from "@/lib/useConversationStream";
 import { useSubmit } from "@/lib/useSubmit";
 import { cn } from "@/lib/utils";
@@ -144,18 +141,19 @@ function Conversation({ id }: { id: string }) {
     // Fills the window under the 4rem top bar: the top bar and the title stay in sight, only the turns scroll.
     <main className="flex h-[calc(100dvh-4rem)] flex-col">
       <div className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div className="min-w-0">
-            <h1 className="truncate font-heading text-xl font-semibold">{title}</h1>
-            <p className="text-sm text-muted-foreground">
-              {view.turns.length} {view.turns.length === 1 ? "question" : "questions"}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="mx-auto flex h-13 max-w-6xl items-center gap-3 px-6">
+          <h1 className="truncate font-heading text-lg font-semibold">{title}</h1>
+          <p className="shrink-0 text-sm text-muted-foreground max-sm:hidden">
+            {view.turns.length} {view.turns.length === 1 ? "question" : "questions"}
+          </p>
+          <div className="ml-auto flex shrink-0 items-center gap-3">
             {database && (
               <span className="flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
                 <Database aria-hidden className="size-4" />
-                {[database, engine, "read-only"].filter(Boolean).join(" · ")}
+                <span>
+                  {database}
+                  <span className="max-sm:hidden">{[engine, "read-only"].filter(Boolean).map((fact) => ` · ${fact}`)}</span>
+                </span>
               </span>
             )}
             {latest && <ShareDialog conversationId={id} />}
@@ -164,65 +162,69 @@ function Conversation({ id }: { id: string }) {
       </div>
 
       {/* relative: absolutely placed children (like a running step's sr-only label) stay inside this scroll
-          area. Otherwise they stretch the window, which then scrolls the headers away. */}
-      <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid max-w-6xl gap-8 px-6 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pb-0">
-          <div className="min-w-0 space-y-8">
-            {view.turns.length === 0 && <p className="text-muted-foreground">Loading the conversation…</p>}
-            {view.turns.map((turn) => {
-              const last = turn === lastTurn;
-              const editing = edited?.turn === turn.turn;
-              // The latest turn fills the space between the title and the follow-up box, so its question can
-              // reach the top before the answer is in.
-              return (
-                <div
-                  key={turn.turn}
-                  ref={last ? lastTurnRef : undefined}
-                  className={last ? "min-h-[calc(100dvh-18rem)] scroll-mt-6 space-y-8" : undefined}
-                >
-                  <Turn
-                    turn={turn}
-                    override={overrides[turn.turn]}
-                    rating={detail.data?.feedback[turn.turn]}
-                    openChart={editing ? edited.spec : null}
-                    onSettings={(spec, columns) => setEdited(editing ? null : { turn: turn.turn, spec, columns })}
-                    conversationId={id}
-                    connectionId={connectionId}
-                    onRan={() => showNewResult(turn.turn)}
-                    onBack={() => backToGeneratedSql(turn.turn)}
-                    engine={engine}
-                    reconnect={reconnect}
-                    working={last && view.status === "running"}
-                    onAskAgain={last && view.status === "failed" ? () => send(turn.question) : undefined}
-                  />
+          area. Otherwise they stretch the window, which then scrolls the headers away.
+          --turn is the space a turn has: the window less the top bar, the title, the padding and the follow-up box. */}
+      <div className="relative min-h-0 flex-1 overflow-y-auto [--turn:calc(100dvh-13.5rem)]">
+        <div className="mx-auto grid max-w-6xl gap-8 px-6 pt-5 pb-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pb-0">
+          <div className="min-w-0">
+            <div className="space-y-8">
+              {view.turns.length === 0 && <p className="text-muted-foreground">Loading the conversation…</p>}
+              {view.turns.map((turn) => {
+                const last = turn === lastTurn;
+                const editing = edited?.turn === turn.turn;
+                // The latest turn fills the space between the title and the follow-up box, so its question can
+                // reach the top before the answer is in.
+                return (
+                  <div
+                    key={turn.turn}
+                    ref={last ? lastTurnRef : undefined}
+                    className={last ? "flex min-h-(--turn) scroll-mt-5 flex-col" : undefined}
+                  >
+                    <Turn
+                      turn={turn}
+                      override={overrides[turn.turn]}
+                      rating={detail.data?.feedback[turn.turn]}
+                      openChart={editing ? edited.spec : null}
+                      onSettings={(spec, columns) => setEdited(editing ? null : { turn: turn.turn, spec, columns })}
+                      conversationId={id}
+                      connectionId={connectionId}
+                      onRan={() => showNewResult(turn.turn)}
+                      onBack={() => backToGeneratedSql(turn.turn)}
+                      engine={engine}
+                      reconnect={reconnect}
+                      working={last && view.status === "running"}
+                      onAskAgain={last && view.status === "failed" ? () => send(turn.question) : undefined}
+                    />
 
-                  {last && turn.answer && view.status === "answered" && turn.answer.answer.follow_ups.length > 0 && (
-                    <section>
-                      <h2 className="text-sm font-semibold text-muted-foreground">Ask next</h2>
-                      <ul className="mt-2 flex flex-wrap gap-2">
-                        {turn.answer.answer.follow_ups.map((question) => (
-                          <li key={question}>
-                            <button
-                              type="button"
-                              onClick={() => send(question)}
-                              disabled={sending}
-                              className="rounded-full border bg-card px-4 py-2 text-left text-sm text-primary transition-colors outline-none hover:border-primary/40 hover:bg-primary/5 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
-                            >
-                              {question}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-                </div>
-              );
-            })}
+                    {last && turn.answer && view.status === "answered" && turn.answer.answer.follow_ups.length > 0 && (
+                      <section className="mt-auto pt-3">
+                        <h2 className="sr-only">Ask next</h2>
+                        {/* On a phone they are a row to swipe through. */}
+                        <ul className="flex gap-2 max-sm:-mx-6 max-sm:overflow-x-auto max-sm:px-6 max-sm:py-1 max-sm:[scrollbar-width:none]">
+                          {turn.answer.answer.follow_ups.map((question) => (
+                            <li key={question} className="flex min-w-0 flex-1 max-sm:min-w-56">
+                              <button
+                                type="button"
+                                onClick={() => send(question)}
+                                disabled={sending}
+                                title={question}
+                                className="flex flex-1 items-center rounded-xl border bg-card px-3 py-2 text-left text-sm text-primary transition-colors outline-none hover:border-primary/40 hover:bg-primary/5 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-60"
+                              >
+                                <span className="line-clamp-2">{question}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
-            {/* Stays at the bottom while the turns scroll behind it. */}
-            <div className="sticky bottom-0 bg-background pt-2 pb-4">
+            {/* Stays at the bottom while the turns scroll behind it. On a phone it covers the width of the row above. */}
+            <div className="sticky bottom-0 z-10 bg-background pt-3 pb-4 max-sm:-mx-6 max-sm:px-6">
               <FollowUpBox
-                database={database}
                 disabled={!canSend}
                 pending={sending}
                 error={followUp.error?.message ?? null}
@@ -236,7 +238,7 @@ function Conversation({ id }: { id: string }) {
               On a narrow screen the chart settings are a sheet over the bottom half, so the chart stays in sight. */}
           <aside
             className={cn(
-              "space-y-3 lg:sticky lg:top-8 lg:max-h-[calc(100dvh-13rem)] lg:self-start lg:overflow-y-auto",
+              "space-y-3 lg:sticky lg:top-5 lg:max-h-[calc(100dvh-9.75rem)] lg:self-start lg:overflow-y-auto",
               edited && "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:max-h-[50dvh] max-lg:overflow-y-auto",
             )}
           >
@@ -286,45 +288,11 @@ function Conversation({ id }: { id: string }) {
   );
 }
 
-/** The answer's chart, its settings button and its rows. While they load, or once they expire, the table says so. */
-function Result({
-  resultId,
-  answer,
-  override,
-  openChart,
-  onSettings,
-}: {
-  resultId: string;
-  answer: AnswerSpec;
-  override: TurnOverride | undefined;
-  /** The chart with the open settings panel's changes, or null while the panel is closed. */
-  openChart: ChartSpec | null;
-  onSettings: (spec: ChartSpec, columns: ResultColumn[]) => void;
-}) {
-  const { data } = useResult(resultId);
-  const chart = data ? (openChart ?? chartFor(answer, override, data.columns)) : null;
-  // An answer without a chart starts from a default one.
-  const settings = data && data.rows.length > 0 ? (chart ?? defaultSpecFor(data.columns)) : null;
-  return (
-    <>
-      {data && chart && <ChartView spec={chart} result={data} />}
-      {data && settings && (
-        <Button variant="outline" aria-expanded={openChart !== null} onClick={() => onSettings(settings, data.columns)}>
-          <SlidersHorizontal aria-hidden data-icon="inline-start" />
-          Chart settings
-        </Button>
-      )}
-      {/* Not when the big number above is the only value. */}
-      {!(data && kpiShowsWholeResult(chart, data)) && <ResultTable resultId={resultId} />}
-    </>
-  );
-}
-
 /** Says that the answer's text and its result come from different SQL, with the way back. */
 function SqlEditedNote({ onBack }: { onBack: () => Promise<void> }) {
   const { pending, error, submit } = useSubmit();
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted px-3 py-2 text-sm">
       <p className="min-w-0 flex-1 basis-60">
         The answer text was written for Select AI&rsquo;s SQL; the table and chart show your edited SQL.
       </p>
@@ -345,10 +313,10 @@ function SqlEditedNote({ onBack }: { onBack: () => Promise<void> }) {
 function AnswerActions({ resultId, conversationId, turn }: { resultId: string; conversationId: string; turn: number }) {
   const result = useResult(resultId);
   return result.data ? (
-    <div className="flex flex-wrap gap-2 border-t pt-4">
-      <ExportCsvButton resultId={resultId} />
+    <>
+      <ExportCsvButton resultId={resultId} quiet />
       <SaveQueryButton conversationId={conversationId} turn={turn} />
-    </div>
+    </>
   ) : null;
 }
 
@@ -389,57 +357,72 @@ function Turn({
   const resultId = effectiveResultId(turn.answer?.answer, override);
   const query = sqlEdited ? { sql: override?.sql } : (turn.answer?.query ?? null);
   return (
-    <section className="space-y-3">
+    // An answer with a chart or a long table takes the space a turn has, less the follow-up questions under it, and
+    // its result panel takes what the text leaves. So the whole answer is in sight.
+    <section className="flex flex-col gap-3 has-data-fill:min-h-[min(var(--turn)-4.5rem,44rem)]">
       <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2 whitespace-pre-wrap text-primary-foreground">
         {turn.question}
       </p>
-      <p className="flex items-center gap-2 text-sm font-medium">
-        <LogoMark className="size-6 rounded-md text-[10px]" />
-        Select AI
-        {turn.clarify && <span className="font-normal text-muted-foreground">needs one detail</span>}
-        {turn.approval && <span className="font-normal text-muted-foreground">waiting for your go-ahead</span>}
-      </p>
-      <div className="space-y-4 rounded-xl border bg-card p-4">
-        <StepChips steps={turn.steps} working={working} />
-        {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
-        {turn.approval && <GoAheadCard conversationId={conversationId} request={turn.approval} reconnect={reconnect} />}
-        {turn.answerText && <p className="leading-7 whitespace-pre-wrap">{turn.answerText}</p>}
-        {sqlEdited && <SqlEditedNote onBack={onBack} />}
-        {turn.answer && resultId && (
-          <Result
-            resultId={resultId}
-            answer={turn.answer.answer}
-            override={override}
-            openChart={openChart}
-            onSettings={onSettings}
-          />
-        )}
-        {turn.answer && (
-          <SqlPanel
-            // Other SQL on the answer closes the editor.
-            key={query?.sql}
-            query={query}
-            engine={engine}
-            title={sqlEdited ? "Edited SQL" : undefined}
-            answer={connectionId ? { connectionId, conversationId, turn: turn.turn, onRan } : undefined}
-          />
-        )}
-        {/* A fresh one for each result: "Saved" was about the one before. */}
-        {resultId && <AnswerActions key={resultId} resultId={resultId} conversationId={conversationId} turn={turn.turn} />}
-        {turn.answer && <FeedbackButtons conversationId={conversationId} turn={turn.turn} rating={rating} />}
-        {turn.error && (
-          <Alert variant="destructive">
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-              {turn.error}
-              {onAskAgain && (
-                <Button variant="outline" size="sm" onClick={onAskAgain}>
-                  <RotateCcw aria-hidden data-icon="inline-start" />
-                  Ask again
-                </Button>
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
+      <div className="flex flex-1 gap-3">
+        <LogoMark className="mt-2 size-7 shrink-0 rounded-md text-[11px] max-sm:hidden" />
+        <div className="flex min-w-0 flex-1 flex-col rounded-xl border bg-card">
+          <div className="space-y-3 px-4 py-3">
+            <p className={turn.clarify || turn.approval ? "text-sm font-medium" : "sr-only"}>
+              Select AI
+              {turn.clarify && " needs one detail"}
+              {turn.approval && " is waiting for your go-ahead"}
+            </p>
+            <StepChips steps={turn.steps} working={working} />
+            {turn.clarify && <ClarifyCard conversationId={conversationId} request={turn.clarify} reconnect={reconnect} />}
+            {turn.approval && <GoAheadCard conversationId={conversationId} request={turn.approval} reconnect={reconnect} />}
+            {turn.answerText && <p className="whitespace-pre-wrap">{turn.answerText}</p>}
+            {sqlEdited && <SqlEditedNote onBack={onBack} />}
+            {turn.error && (
+              <Alert variant="destructive">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                  {turn.error}
+                  {onAskAgain && (
+                    <Button variant="outline" size="sm" onClick={onAskAgain}>
+                      <RotateCcw aria-hidden data-icon="inline-start" />
+                      Ask again
+                    </Button>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
+          {turn.answer && resultId && (
+            <AnswerResult
+              // Edited SQL has another result: it opens on its chart or rows.
+              key={resultId}
+              resultId={resultId}
+              answer={turn.answer.answer}
+              override={override}
+              openChart={openChart}
+              onSettings={onSettings}
+              sql={
+                query?.sql ? (
+                  <SqlPanel
+                    // Other SQL on the answer closes the editor.
+                    key={query.sql}
+                    inPanel
+                    query={query}
+                    engine={engine}
+                    title={sqlEdited ? "Edited SQL" : undefined}
+                    answer={connectionId ? { connectionId, conversationId, turn: turn.turn, onRan } : undefined}
+                  />
+                ) : null
+              }
+            />
+          )}
+          {turn.answer && (
+            <div className="flex flex-wrap items-center border-t px-2 py-1.5">
+              {/* A fresh one for each result: "Saved" was about the one before. */}
+              {resultId && <AnswerActions key={resultId} resultId={resultId} conversationId={conversationId} turn={turn.turn} />}
+              <FeedbackButtons conversationId={conversationId} turn={turn.turn} rating={rating} />
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

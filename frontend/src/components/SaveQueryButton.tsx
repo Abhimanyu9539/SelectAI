@@ -29,12 +29,12 @@ export function SaveQueryButton({ conversationId, turn }: { conversationId: stri
 
   return (
     <>
-      <Button variant="outline" disabled={pending} onClick={save}>
+      <Button variant="ghost" disabled={pending} onClick={save}>
         <Bookmark aria-hidden data-icon="inline-start" />
-        Save query
+        <span className="max-sm:sr-only">Save query</span>
       </Button>
       {saved && (
-        <p role="status" className="self-center text-sm text-emerald-700">
+        <p role="status" className="order-last basis-full px-2 pb-1 text-sm text-emerald-700">
           Saved. Find it under{" "}
           <Link href="/saved" className="font-medium underline underline-offset-4">
             Saved queries
@@ -43,7 +43,7 @@ export function SaveQueryButton({ conversationId, turn }: { conversationId: stri
         </p>
       )}
       {error && (
-        <p role="alert" className="self-center text-sm text-destructive">
+        <p role="alert" className="order-last basis-full px-2 pb-1 text-sm text-destructive">
           {error}
         </p>
       )}

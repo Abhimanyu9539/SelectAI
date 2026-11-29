@@ -96,12 +96,12 @@ export function chartSpecToOption(spec: ChartSpec, result: QueryResult): ECharts
 
   return {
     color: SERIES_COLORS,
-    title: { text: spec.title, left: 0, textStyle: { color: TEXT, fontSize: 15, fontWeight: 600 } },
+    title: { text: spec.title, left: 0, top: 0, textStyle: { color: TEXT, fontSize: 15, fontWeight: 600 } },
     // confine: kept inside the chart, so on a phone it never makes the page scroll sideways.
     tooltip: { trigger: "axis", confine: true, valueFormatter: (value) => (typeof value === "number" ? value.toLocaleString() : String(value)) },
     // The legend gets its own row under the title, so the two never collide on a narrow screen.
-    legend: { show: series.length > 1, top: 36, left: 0, textStyle: { color: TEXT } },
-    grid: { left: 8, right: 16, top: series.length > 1 ? 100 : 76, bottom: 8 },
+    legend: { show: series.length > 1, top: 24, left: 0, textStyle: { color: TEXT } },
+    grid: { left: 8, right: 16, top: series.length > 1 ? 74 : 52, bottom: 8 },
     xAxis: timeAxis
         ? {
             ...X_AXIS,

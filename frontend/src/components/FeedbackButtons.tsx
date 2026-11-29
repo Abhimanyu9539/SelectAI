@@ -12,7 +12,8 @@ import { useSubmit } from "@/lib/useSubmit";
 
 const CHOSEN = "fill-primary/20 text-primary";
 
-/** Rates an answer for the admins' review queue. A thumbs down first asks what was wrong. */
+/** Rates an answer for the admins' review queue. A thumbs down first asks what was wrong, on a line of its own under
+ *  the row the buttons are in. */
 export function FeedbackButtons({
   conversationId,
   turn,
@@ -42,8 +43,8 @@ export function FeedbackButtons({
   }
 
   return (
-    <div className="space-y-3 text-sm">
-      <div role="group" aria-label="Rate this answer" className="flex items-center gap-1 text-muted-foreground">
+    <>
+      <div role="group" aria-label="Rate this answer" className="ml-auto flex items-center text-sm text-muted-foreground">
         <Button
           variant="ghost"
           size="icon"
@@ -66,7 +67,7 @@ export function FeedbackButtons({
           <ThumbsDown aria-hidden className={rating === "down" ? CHOSEN : undefined} />
         </Button>
         {sent && !asking && (
-          <p role="status" className="ml-1 text-emerald-700">
+          <p role="status" className="order-first mx-2 text-emerald-700">
             Thanks for the feedback.
           </p>
         )}
@@ -77,7 +78,7 @@ export function FeedbackButtons({
             event.preventDefault();
             send("down", String(new FormData(event.currentTarget).get("comment")));
           }}
-          className="space-y-2"
+          className="basis-full space-y-2 p-2 text-sm"
         >
           <label className="flex flex-col gap-1.5 font-medium">
             What was wrong? (optional)
@@ -97,10 +98,10 @@ export function FeedbackButtons({
         </form>
       )}
       {error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="basis-full px-2 pb-1 text-sm text-destructive">
           {error}
         </p>
       )}
-    </div>
+    </>
   );
 }

@@ -21,25 +21,39 @@ const features = tableFeatures({ rowPaginationFeature, paginatedRowModel: create
 const helper = createColumnHelper<typeof features, ResultValue[]>();
 const initialState = { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } };
 
-/** The rows behind an answer, 25 to a page. */
-export function ResultTable({ resultId, resultUrl }: { resultId: string; resultUrl?: ResultUrl }) {
+/** The rows behind an answer, 25 to a page. In a panel, which has the frame and the row count, they scroll inside it. */
+export function ResultTable({
+  resultId,
+  resultUrl,
+  inPanel = false,
+}: {
+  resultId: string;
+  resultUrl?: ResultUrl;
+  inPanel?: boolean;
+}) {
   const result = useResult(resultId, resultUrl);
 
   if (result.isPending) {
-    return <p className="text-sm text-muted-foreground">Loading the result…</p>;
+    return <p className={cn("text-sm text-muted-foreground", inPanel && "p-4")}>Loading the result…</p>;
   }
   if (result.error) {
     const expired = result.error instanceof ApiError && result.error.status === 404;
     return (
-      <p className="rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+      <p className={cn("rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground", inPanel && "mx-4 mb-4")}>
         {expired ? EXPIRED : `Couldn't load the result: ${result.error.message}`}
       </p>
     );
   }
-  return <Grid result={result.data} />;
+  return <Grid result={result.data} inPanel={inPanel} />;
 }
 
-function Grid({ result }: { result: QueryResult }) {
+/** How many rows a result has, in words. */
+export function rowCount(result: QueryResult) {
+  const total = result.rows.length;
+  return result.truncated ? "Showing the first 1,000 rows" : `${total.toLocaleString()} ${total === 1 ? "row" : "rows"}`;
+}
+
+function Grid({ result, inPanel }: { result: QueryResult; inPanel: boolean }) {
   // Ids by position: column names can repeat or be blank.
   const columns = useMemo(
     () => helper.columns(result.columns.map((_, i) => helper.accessor((row) => row[i], { id: String(i) }))),
@@ -52,16 +66,16 @@ function Grid({ result }: { result: QueryResult }) {
   const last = Math.min(first + PAGE_SIZE - 1, total);
 
   return (
-    <section aria-label="Result">
-      <div className="mb-2 flex items-baseline justify-between gap-4 text-sm">
-        <h3 className="font-medium">Result</h3>
-        <p className="text-muted-foreground">
-          {result.truncated ? "Showing the first 1,000 rows" : `${total.toLocaleString()} ${total === 1 ? "row" : "rows"}`}
-        </p>
-      </div>
-      <div className="overflow-x-auto rounded-xl border">
+    <section aria-label="Result" className={cn(inPanel && "flex h-full flex-col")}>
+      {!inPanel && (
+        <div className="mb-2 flex items-baseline justify-between gap-4 text-sm">
+          <h3 className="font-medium">Result</h3>
+          <p className="text-muted-foreground">{rowCount(result)}</p>
+        </div>
+      )}
+      <div className={inPanel ? "min-h-0 flex-1 overflow-auto border-t" : "overflow-x-auto rounded-xl border"}>
         <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-xs text-muted-foreground">
+          <thead className={cn("text-xs text-muted-foreground", inPanel ? "sticky top-0 bg-muted" : "bg-muted/60")}>
             <tr>
               {result.columns.map((column, i) => (
                 <th key={i} scope="col" className={cn("px-4 py-2.5 font-medium whitespace-nowrap", align(column))}>
@@ -94,7 +108,12 @@ function Grid({ result }: { result: QueryResult }) {
         </table>
       </div>
       {table.getPageCount() > 1 && (
-        <div className="mt-3 flex items-center justify-end gap-3 text-sm text-muted-foreground">
+        <div
+          className={cn(
+            "flex items-center justify-end gap-3 text-sm text-muted-foreground",
+            inPanel ? "border-t px-3 py-1.5" : "mt-3",
+          )}
+        >
           <span>
             Rows {first.toLocaleString()}–{last.toLocaleString()} of {total.toLocaleString()}
           </span>

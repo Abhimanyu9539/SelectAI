@@ -14,6 +14,8 @@ import { useSubmit } from "@/lib/useSubmit";
 // The editor loads only when an admin's panel shows, so staff never download it.
 const SqlCode = dynamic(() => import("./SqlCode"), { ssr: false });
 
+// In a panel the code scrolls, so the buttons under it stay in sight.
+const CODE = "min-h-24 flex-1 overflow-auto bg-slate-900 text-sm";
 const COPY_LABELS = { idle: "Copy", copied: "Copied", failed: "Couldn't copy" };
 
 /** The answer an edited query runs for. onRan shows its new result. */
@@ -22,6 +24,7 @@ type EditedAnswer = { connectionId: string; conversationId: string; turn: number
 /**
  * The SQL behind an answer or a saved query, for admins. Staff never get SQL from the API, so for them there is no
  * panel. The admin can edit it with onSave, which saves it, or with answer, which runs it for that answer.
+ * inPanel: it fills a panel that has its own frame.
  */
 export function SqlPanel({
   query,
@@ -29,12 +32,14 @@ export function SqlPanel({
   title = "Generated SQL",
   onSave,
   answer,
+  inPanel = false,
 }: {
   query: Pick<QueryDetails, "sql"> | null;
   engine: string;
   title?: string;
   onSave?: (sql: string) => Promise<void>;
   answer?: EditedAnswer;
+  inPanel?: boolean;
 }) {
   const me = useMe();
   const [copy, setCopy] = useState<keyof typeof COPY_LABELS>("idle");
@@ -53,7 +58,7 @@ export function SqlPanel({
   }
 
   return (
-    <section aria-label={title} className="overflow-hidden rounded-xl border">
+    <section aria-label={title} className={inPanel ? "flex h-full flex-col border-t" : "overflow-hidden rounded-xl border"}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 py-2 pr-2 pl-4">
         <p className="text-sm">
           <span className="font-semibold whitespace-nowrap">{title}</span>{" "}
@@ -77,7 +82,7 @@ export function SqlPanel({
       {editing && onSave && <SqlEditor sql={sql} onSave={onSave} onClose={() => setEditing(false)} />}
       {editing && answer && <SqlRunner sql={sql} answer={answer} onClose={() => setEditing(false)} />}
       {!editing && (
-        <div className="bg-slate-900 text-sm">
+        <div className={CODE}>
           <SqlCode value={sql} />
         </div>
       )}
@@ -92,7 +97,7 @@ function SqlEditor({ sql, onSave, onClose }: { sql: string; onSave: (sql: string
 
   return (
     <>
-      <div className="bg-slate-900 text-sm">
+      <div className={CODE}>
         <SqlCode value={draft} onChange={setDraft} />
       </div>
       <div className="space-y-2 border-t p-3 text-sm">
@@ -148,7 +153,7 @@ function SqlRunner({ sql, answer, onClose }: { sql: string; answer: EditedAnswer
 
   return (
     <>
-      <div className="bg-slate-900 text-sm">
+      <div className={CODE}>
         <SqlCode value={draft} onChange={running ? undefined : change} />
       </div>
       <div className="space-y-3 border-t p-3 text-sm">

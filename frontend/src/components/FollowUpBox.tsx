@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowUp, Database, LoaderCircle } from "lucide-react";
+import { ArrowUp, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 type Props = {
-  database: string;
   /** True unless the last turn is answered or failed. */
   disabled: boolean;
   pending: boolean;
@@ -17,7 +16,7 @@ type Props = {
 };
 
 /** Asks a follow-up in the same conversation, on the same database. */
-export function FollowUpBox({ database, disabled, pending, error, onSend }: Props) {
+export function FollowUpBox({ disabled, pending, error, onSend }: Props) {
   const [question, setQuestion] = useState("");
   const blocked = disabled || pending || question.trim() === "";
 
@@ -34,7 +33,7 @@ export function FollowUpBox({ database, disabled, pending, error, onSend }: Prop
           event.preventDefault();
           submit();
         }}
-        className="rounded-2xl border bg-card px-4 pt-3 pb-2 shadow-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
+        className="flex items-end gap-3 rounded-2xl border bg-card py-2 pr-2 pl-4 shadow-sm transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
       >
         <label htmlFor="follow-up" className="sr-only">
           Ask a follow-up
@@ -54,25 +53,11 @@ export function FollowUpBox({ database, disabled, pending, error, onSend }: Prop
           rows={1}
           maxLength={2000}
           placeholder={disabled ? "You can ask a follow-up when Select AI has answered." : "Ask a follow-up…"}
-          className="field-sizing-content max-h-48 w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/70"
+          className="field-sizing-content max-h-48 min-w-0 flex-1 resize-none bg-transparent py-1 outline-none placeholder:text-muted-foreground/70"
         />
-        <div className="mt-1 flex items-center gap-3">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <Database aria-hidden className="size-3.5 shrink-0" />
-            <span className="truncate">
-              <span className="font-mono">{database}</span> · Read-only, up to 1,000 rows
-            </span>
-          </span>
-          <Button
-            type="submit"
-            size="icon"
-            disabled={blocked}
-            aria-label={pending ? "Sending" : "Send"}
-            className="ml-auto shrink-0 rounded-full"
-          >
-            {pending ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : <ArrowUp aria-hidden />}
-          </Button>
-        </div>
+        <Button type="submit" size="icon" disabled={blocked} aria-label={pending ? "Sending" : "Send"} className="rounded-full">
+          {pending ? <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" /> : <ArrowUp aria-hidden />}
+        </Button>
       </form>
       {error && (
         <Alert variant="destructive" className="mt-3">

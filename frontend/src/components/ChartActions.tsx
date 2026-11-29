@@ -6,9 +6,19 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { chartFileName, dataUrlToBlob } from "@/lib/chartImage";
+import { cn } from "@/lib/utils";
 
 /** Saves the chart as a PNG, or copies it as an image. Both take it as it is drawn now, unsaved changes included. */
-export function ChartActions({ getInstance, title }: { getInstance: () => ECharts | undefined; title: string }) {
+export function ChartActions({
+  getInstance,
+  title,
+  iconOnly = false,
+}: {
+  getInstance: () => ECharts | undefined;
+  title: string;
+  /** Without the words, which are then only a tooltip and for screen readers. */
+  iconOnly?: boolean;
+}) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
 
   // Twice the size on screen, so it stays sharp in a document.
@@ -39,20 +49,24 @@ export function ChartActions({ getInstance, title }: { getInstance: () => EChart
     }
   }
 
+  const look = iconOnly ? ({ variant: "ghost", size: "icon" } as const) : ({ variant: "outline" } as const);
+  const words = iconOnly ? "sr-only" : undefined;
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className={cn("flex flex-wrap items-center justify-end", !iconOnly && "gap-2")}>
       {copy === "failed" && (
         <p role="alert" className="text-sm text-destructive">
           Your browser blocked copying; use Download PNG.
         </p>
       )}
-      <Button variant="outline" onClick={download}>
+      <Button {...look} title={iconOnly ? "Download PNG" : undefined} onClick={download}>
         <Download aria-hidden data-icon="inline-start" />
-        Download PNG
+        <span className={words}>Download PNG</span>
       </Button>
-      <Button variant="outline" onClick={copyImage}>
+      <Button {...look} title={iconOnly ? "Copy image" : undefined} onClick={copyImage}>
         {copy === "copied" ? <Check aria-hidden data-icon="inline-start" /> : <Copy aria-hidden data-icon="inline-start" />}
-        <span aria-live="polite">{copy === "copied" ? "Copied" : "Copy image"}</span>
+        <span aria-live="polite" className={words}>
+          {copy === "copied" ? "Copied" : "Copy image"}
+        </span>
       </Button>
     </div>
   );
