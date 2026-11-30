@@ -35,6 +35,7 @@ from selectai.api.routes import (
 from selectai.api.routes import settings as settings_routes
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import Settings, get_settings
+from selectai.dashboards.dispatch import CeleryReportDispatcher, ReportDispatcher
 from selectai.observability.tracing import setup_tracing
 from selectai.query.dispatch import ApprovedQueryDispatcher
 from selectai.query.service import QueryService
@@ -49,8 +50,9 @@ def create_app(
     *,
     client=None,
     dispatcher: ApprovedQueryDispatcher | None = None,
+    report_dispatcher: ReportDispatcher | None = None,
 ) -> FastAPI:
-    """The app. Tests pass in a FakeAnthropic client and an InlineDispatcher."""
+    """The app. Tests pass in a FakeAnthropic client and dispatchers that run in this process."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -78,6 +80,7 @@ def create_app(
         app.state.redis = redis
         app.state.results = results
         app.state.query_service = query_service
+        app.state.report_dispatcher = report_dispatcher or CeleryReportDispatcher()
         app.state.store = store
         app.state.bus = bus
         app.state.agent = agent

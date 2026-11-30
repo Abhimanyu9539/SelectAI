@@ -13,9 +13,12 @@ from sqlalchemy import create_engine, text
 from selectai.appdb.models import Base
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
+from selectai.dashboards.dispatch import InlineReportDispatcher
+from selectai.dashboards.refresh import RefreshDeps
 from selectai.query.dispatch import InlineDispatcher
 from selectai.query.service import QueryService
 from selectai.query.store import ResultStore
+from tests.fakes import FakeAnthropic
 from tests.fixtures.agent import agent_factory
 from tests.fixtures.api import make_app, seed_api_data, serve
 
@@ -59,17 +62,20 @@ async def db(app_db):
 
 
 @pytest.fixture
-async def api(db, app_db):
+async def api(db, app_db, service):
     """await api(client=None, **settings): an httpx client on a started app.
 
-    The app runs on the test app database with InlineDispatcher and tracing off. Its model client is
-    `client`, or a FakeAnthropic with an empty script. The app shuts down when the test ends.
+    The app runs on the test app database with InlineDispatcher and tracing off, and refreshes reports before it
+    replies. Its model client is `client`, or a FakeAnthropic with an empty script. The app shuts down when the
+    test ends.
     """
     async with AsyncExitStack() as stack:
 
         async def start(client=None, **settings_overrides) -> httpx.AsyncClient:
+            client = client or FakeAnthropic([])
+            refreshes = InlineReportDispatcher(RefreshDeps(service.session_factory, service, client, service.settings))
             app = make_app(
-                app_db, session_factory(db.bind), client, **settings_overrides
+                app_db, session_factory(db.bind), client, refreshes, **settings_overrides
             )
             return await stack.enter_async_context(serve(app))
 

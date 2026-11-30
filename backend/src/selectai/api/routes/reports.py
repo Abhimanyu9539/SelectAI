@@ -1,6 +1,7 @@
-"""Reports: put an answer or a saved query on a dashboard, then change or remove it.
+"""Reports: put an answer or a saved query on a dashboard, then change, refresh or remove it.
 
-Only the dashboard's owner changes its reports. PUT /dashboards/{id}/layout arranges them.
+Only the dashboard's owner changes its reports; anyone who may view the dashboard refreshes them.
+PUT /dashboards/{id}/layout arranges them.
 """
 
 import uuid
@@ -16,6 +17,7 @@ from selectai.api.dashboards import (
     report_view,
     require_fits,
     require_owner,
+    start_refresh,
     view_or_raise,
     view_report_or_raise,
 )
@@ -41,6 +43,7 @@ router = APIRouter(tags=["reports"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 RefreshMode = Literal["with_dashboard", "manual"]
+REFRESHING = "This report is already refreshing."
 
 
 class ReportIn(BaseModel):
@@ -72,7 +75,7 @@ class ReportChange(BaseModel):
 async def add_report(
     dashboard_id: uuid.UUID, body: ReportIn, request: Request, user: SignedIn, session: Session
 ) -> dict:
-    """A pinned answer keeps its result. A saved query has none until the report's first refresh."""
+    """A pinned answer keeps its result. A saved query has none yet, so the report's first refresh starts here."""
     dashboard = await view_or_raise(session, user, dashboard_id)
     require_owner(user, dashboard)
     if body.saved_query_id is None:
@@ -92,7 +95,10 @@ async def add_report(
         body.refresh_mode,
         **result,
     )
-    return redact_for(user.role, report_view(report, saved, comment_count=0))
+    view = report_view(report, saved, comment_count=0)
+    if report.status == "new":
+        await start_refresh(request.app.state, session, [report.id])
+    return redact_for(user.role, view)
 
 
 @router.patch("/reports/{report_id}")
@@ -109,6 +115,15 @@ async def change(report_id: uuid.UUID, body: ReportChange, request: Request, use
     saved = await get_saved_query(session, report.saved_query_id)
     comments = await comment_counts(session, dashboard.id)
     return redact_for(user.role, report_view(report, saved, comments.get(report.id, 0)))
+
+
+@router.post("/reports/{report_id}/refresh", status_code=202)
+async def refresh(report_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> dict:
+    report, _ = await view_report_or_raise(session, user, report_id)
+    queued = await start_refresh(request.app.state, session, [report.id])
+    if not queued:
+        raise HTTPException(409, REFRESHING)
+    return {"queued": queued}
 
 
 @router.delete("/reports/{report_id}", status_code=204)

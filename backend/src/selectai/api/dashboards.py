@@ -4,7 +4,7 @@ A dashboard gives 404 to anyone but its owner and share list, so its existence i
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException
@@ -15,6 +15,7 @@ from selectai.api.deps import CurrentUser
 from selectai.appdb.models import Connection, Dashboard, Report, SavedQuery, User
 from selectai.connections.registry import get_connection
 from selectai.dashboards.access import can_see_data, first_hidden_table, report_tables
+from selectai.dashboards.refresh import claim_for_refresh
 from selectai.dashboards.store import (
     comment_counts,
     get_dashboard,
@@ -92,6 +93,13 @@ async def require_fits(
         if table:
             message = f"{member.name} can't see {table}, so this report can't go on a dashboard shared with them."
             raise HTTPException(409, message)
+
+
+async def start_refresh(app_state, session: AsyncSession, report_ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """Queue a refresh of each report that isn't refreshing already. Returns the ids of those."""
+    claimed = await claim_for_refresh(session, report_ids, datetime.now(UTC), app_state.settings.refresh_stale_after_s)
+    await app_state.report_dispatcher.enqueue(claimed)
+    return claimed
 
 
 async def dashboard_summary(session: AsyncSession, user: CurrentUser, dashboard: Dashboard) -> dict[str, Any]:

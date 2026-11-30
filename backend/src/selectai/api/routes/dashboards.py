@@ -1,6 +1,7 @@
-"""Dashboards: make, list, view, change, arrange and delete them, and read their reports' results.
+"""Dashboards: make, list, view, change, arrange, refresh and delete them, and read their reports' results.
 
-Only the owner changes a dashboard. The people on its share list view it, and staff never get a report's SQL.
+Only the owner changes a dashboard. The people on its share list view and refresh it, and staff never get a report's
+SQL.
 """
 
 import uuid
@@ -15,6 +16,7 @@ from selectai.api.dashboards import (
     dashboard_view,
     find_dashboard,
     require_owner,
+    start_refresh,
     view_or_raise,
 )
 from selectai.api.deps import SignedIn, get_session
@@ -110,6 +112,14 @@ async def arrange(
         raise HTTPException(422, OFF_GRID)
     await set_layout(session, dashboard.id, grids)
     return layout
+
+
+@router.post("/{dashboard_id}/refresh", status_code=202)
+async def refresh_all(dashboard_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> dict:
+    """Every report, the manual ones included, except those that are refreshing already."""
+    dashboard = await view_or_raise(session, user, dashboard_id)
+    reports = await list_reports(session, dashboard.id)
+    return {"queued": await start_refresh(request.app.state, session, [r.id for r in reports])}
 
 
 @router.delete("/{dashboard_id}", status_code=204)

@@ -18,6 +18,7 @@ from selectai.appdb.accounts import create_user
 from selectai.catalog.sync import sync_schema
 from selectai.config import get_settings
 from selectai.connections.registry import seed_connections, set_scan_limit
+from selectai.dashboards.dispatch import ReportDispatcher
 from selectai.query.dispatch import InlineDispatcher
 from tests.fakes import FakeAnthropic, msg
 from tests.fixtures.agent import QUESTION, answer_msg, tool_use
@@ -27,11 +28,13 @@ def make_app(
     app_db: str,
     sf: async_sessionmaker[AsyncSession],
     client=None,
+    report_dispatcher: ReportDispatcher | None = None,
     **settings_overrides,
 ) -> FastAPI:
     """The app on the test app database, with InlineDispatcher and tracing off.
 
-    Its model client is `client`, or a FakeAnthropic with an empty script.
+    Its model client is `client`, or a FakeAnthropic with an empty script. Pass a report_dispatcher if the test
+    refreshes a report: the default sends a real Celery job.
     """
     settings = get_settings().model_copy(
         update={"app_db_url": app_db, "tracing_enabled": False, **settings_overrides}
@@ -40,6 +43,7 @@ def make_app(
         settings,
         client=client or FakeAnthropic([]),
         dispatcher=InlineDispatcher(sf, settings),
+        report_dispatcher=report_dispatcher,
     )
 
 
