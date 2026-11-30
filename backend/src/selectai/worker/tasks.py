@@ -1,16 +1,22 @@
 """The Celery tasks. They are sync, so each runs its async work in a fresh event loop."""
 
 import asyncio
+import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
+import redis.asyncio as aioredis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from selectai.agent.gateway import make_client
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
-from selectai.query.dispatch import run_query
+from selectai.dashboards.refresh import RefreshDeps, refresh_report
+from selectai.query.dispatch import InlineDispatcher, run_query
 from selectai.query.runner import QueryFailed, QueryTimeout
+from selectai.query.service import QueryService
+from selectai.query.store import ResultStore
 from selectai.worker.celery_app import celery_app
 from selectai.worker.purge import purge_expired
 
@@ -41,6 +47,22 @@ def run_approved_query(connection_id: str, final_sql: str) -> dict[str, Any]:
     except QueryFailed as e:
         return {"error": "failed", "message": str(e)}
     return result.model_dump(mode="json")
+
+
+# A refresh still queued when its claim runs out is dropped: by then the report may have been queued again.
+# The result is ignored because nobody reads it: the report itself says how the refresh went.
+@celery_app.task(name="selectai.refresh_report", expires=get_settings().refresh_stale_after_s, ignore_result=True)
+def refresh_report_task(report_id: str) -> str:
+    """Refresh a claimed report. Returns what refresh_report does, for the worker's log."""
+    settings = get_settings()
+
+    async def refresh(sf: async_sessionmaker[AsyncSession]) -> str:
+        async with aioredis.from_url(settings.redis_url) as redis, make_client(settings) as client:
+            store = ResultStore(redis, sf, settings.result_cache_ttl_s)
+            service = QueryService(sf, store, settings, InlineDispatcher(sf, settings))
+            return await refresh_report(RefreshDeps(sf, service, client, settings), uuid.UUID(report_id))
+
+    return _run_with_app_db(refresh)
 
 
 @celery_app.task(name="selectai.purge_expired")

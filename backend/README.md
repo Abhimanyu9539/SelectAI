@@ -133,7 +133,7 @@ python -m selectai seed-glossary
 
 ## 9. Start the worker
 
-The worker runs approved large queries (the ones over the scan limit) and the nightly purge. Run each in its own terminal:
+The worker runs approved large queries (the ones over the scan limit), refreshes dashboard reports, and runs the nightly purge. Run each in its own terminal:
 
 ```powershell
 celery -A selectai.worker.celery_app worker --pool=solo --loglevel=info   # Windows needs --pool=solo
@@ -142,6 +142,7 @@ celery -A selectai.worker.celery_app beat --loglevel=info                 # sche
 
 - Stop either with Ctrl+C.
 - The purge deletes conversations (with their messages and steps) and query runs older than `RETENTION_DAYS` (default 30). Approvals are kept.
+- Without a worker, a refreshed report stays "refreshing". After `REFRESH_STALE_AFTER_S` (default 600 seconds) it can be refreshed again, and the refresh that was still waiting is dropped.
 - To run the purge once by hand while a worker is running:
 
 ```powershell
@@ -161,7 +162,7 @@ uvicorn --factory selectai.api.app:create_app --reload --loop asyncio:SelectorEv
 - Keep `--loop asyncio:SelectorEventLoop` on Windows. Without it (and without `--reload`), startup fails with "Psycopg cannot use the 'ProactorEventLoop'".
 - At startup, every conversation still marked as running (cut off by a restart) is marked failed, so its user can ask again.
 - Stop it with Ctrl+C.
-- Needs the Docker services (step 2), the tables (step 4) and the users (step 5). Approved large queries also need the worker (step 9).
+- Needs the Docker services (step 2), the tables (step 4) and the users (step 5). Approved large queries and dashboard refreshes also need the worker (step 9).
 
 ## 11. Run the tests
 

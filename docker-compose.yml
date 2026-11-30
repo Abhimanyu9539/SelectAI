@@ -78,7 +78,7 @@ services:
     ports:
       - "8000:8000"
 
-  # Runs the approved long queries.
+  # Runs the approved long queries and refreshes dashboard reports.
   worker:
     <<: *backend
     command: celery -A selectai.worker.celery_app worker --loglevel=info --concurrency=2
