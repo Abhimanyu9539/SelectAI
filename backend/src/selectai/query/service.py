@@ -15,7 +15,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from selectai.appdb.models import Approval, Connection, QueryRun
+from selectai.appdb.models import Approval, Connection, QueryRun, Report, SavedQuery
 from selectai.catalog.catalog import Catalog
 from selectai.config import Settings
 from selectai.connections.registry import AccessPolicy, ConnectionInfo, get_target_url
@@ -339,8 +339,9 @@ class QueryService:
             approval_id=prep.approval_id if prep else None,
             # A rejected query never got through preparation, so it read no tables.
             tables=prep.tables if prep else [],
-            saved_query_id=ctx.saved_query_id,
-            report_id=ctx.report_id,
+            # Either can be deleted while the query runs. The run is kept without it, as for one deleted later.
+            saved_query_id=_id_if_exists(SavedQuery, ctx.saved_query_id),
+            report_id=_id_if_exists(Report, ctx.report_id),
             **fields,
         )
         async with self.session_factory() as session:
@@ -370,6 +371,11 @@ class QueryService:
                 .values(rows_per_second=0.8 * old + 0.2 * (estimate / duration_s))
             )
             await session.commit()
+
+
+def _id_if_exists(model: type[SavedQuery | Report], id: uuid.UUID | None):
+    """For an INSERT: the id, or NULL when the row is gone by then."""
+    return None if id is None else select(model.id).where(model.id == id).scalar_subquery()
 
 
 def _estimate(url: str, sql: str, timeout_s: int) -> int:

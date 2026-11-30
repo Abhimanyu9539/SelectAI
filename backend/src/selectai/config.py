@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     result_cache_ttl_s: int = 14400
     retention_days: int = 30
 
+    # Dashboards
+    refresh_stale_after_s: int = 600  # after this, a report still refreshing can be claimed again
+
     # Tracing
     otlp_endpoint: str = "http://localhost:4317"
     tracing_enabled: bool = True
