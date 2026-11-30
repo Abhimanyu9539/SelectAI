@@ -17,6 +17,7 @@ dependencies = [
     "sqlglot",
     "redis>=5",
     "celery[redis]",
+    "croniter>=8",
     "anthropic",
     "jiter",
     "argon2-cffi",
@@ -27,6 +28,7 @@ dependencies = [
     "opentelemetry-sdk",
     "opentelemetry-exporter-otlp",
     "httpx",
+    "tzdata",  # time zones, for machines without them (Windows, slim images)
 ]
 
 [project.optional-dependencies]

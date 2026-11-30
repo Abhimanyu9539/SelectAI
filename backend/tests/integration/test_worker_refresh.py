@@ -9,24 +9,13 @@ from selectai.config import get_settings
 from selectai.dashboards.dispatch import CeleryReportDispatcher
 from selectai.query.context import query_context_for
 from selectai.worker import tasks
-from selectai.worker.celery_app import celery_app
 from tests.fixtures.api import STAFF
 from tests.fixtures.dashboards import make_dashboard, make_report, user_by_email
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("eager_worker")]
 
 MILLS = "SELECT mill_code FROM mills ORDER BY mill_id"
 COUNT_EVENTS = "SELECT COUNT(*) FROM coil_events"  # 138,240 rows scanned: over the staff limit
-
-
-@pytest.fixture(autouse=True)
-def worker(app_db, monkeypatch):
-    """Tasks run when they are sent, on the test app database instead of the dev database."""
-    settings = get_settings().model_copy(update={"app_db_url": app_db})
-    monkeypatch.setattr(tasks, "get_settings", lambda: settings)
-    celery_app.conf.task_always_eager = True
-    yield
-    celery_app.conf.task_always_eager = False
 
 
 @pytest.fixture

@@ -137,12 +137,13 @@ The worker runs approved large queries (the ones over the scan limit), refreshes
 
 ```powershell
 celery -A selectai.worker.celery_app worker --pool=solo --loglevel=info   # Windows needs --pool=solo
-celery -A selectai.worker.celery_app beat --loglevel=info                 # schedules the purge at 02:00 UTC
+celery -A selectai.worker.celery_app beat --loglevel=info                 # schedules dashboard refreshes, and the purge at 02:00 UTC
 ```
 
 - Stop either with Ctrl+C.
 - The purge deletes conversations (with their messages and steps) and query runs older than `RETENTION_DAYS` (default 30). Approvals are kept.
 - Without a worker, a refreshed report stays "refreshing". After `REFRESH_STALE_AFTER_S` (default 600 seconds) it can be refreshed again, and the refresh that was still waiting is dropped.
+- Every minute, beat has the worker refresh the dashboards whose schedule is due. Schedules are read in `APP_TIMEZONE` (default `UTC`, for example `Asia/Kolkata`); set it in `.env`, then restart the API and the worker.
 - To run the purge once by hand while a worker is running:
 
 ```powershell

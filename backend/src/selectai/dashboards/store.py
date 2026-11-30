@@ -48,9 +48,23 @@ def next_slot(items: list[GridItem], w: int, h: int, cols: int = GRID_COLUMNS) -
 
 
 async def create_dashboard(
-    session: AsyncSession, owner_id: uuid.UUID, name: str, folder: str, connection_id: str
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    name: str,
+    folder: str,
+    connection_id: str,
+    *,
+    schedule: str | None = None,
+    next_refresh_at: datetime | None = None,
 ) -> Dashboard:
-    dashboard = Dashboard(owner_id=owner_id, name=name, folder=folder, connection_id=connection_id)
+    dashboard = Dashboard(
+        owner_id=owner_id,
+        name=name,
+        folder=folder,
+        connection_id=connection_id,
+        schedule=schedule,
+        next_refresh_at=next_refresh_at,
+    )
     session.add(dashboard)
     await session.commit()
     await session.refresh(dashboard)  # loads the server defaults

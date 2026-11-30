@@ -5,7 +5,8 @@ SQL.
 """
 
 import uuid
-from typing import Annotated, Literal
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints
@@ -24,6 +25,7 @@ from selectai.api.redact import redact_for
 from selectai.api.routes.results import result_response
 from selectai.api.runs import direct_run_context
 from selectai.dashboards.access import can_see_data
+from selectai.dashboards.schedule import next_run, validate_schedule
 from selectai.dashboards.store import (
     GridItem,
     create_dashboard,
@@ -49,14 +51,16 @@ class NewDashboard(BaseModel):
     name: Name
     folder: Folder = ""
     connection_id: str
+    schedule: str | None = None
 
 
 class DashboardChange(BaseModel):
-    """Only the fields sent are changed, so the defaults are never used."""
+    """Only the fields sent are changed, so the defaults are never used. A null schedule turns it off."""
 
     name: Name = ""
     folder: Folder = ""
     insights_on: bool = True
+    schedule: str | None = None
 
 
 class LayoutItem(BaseModel):
@@ -70,7 +74,8 @@ class LayoutItem(BaseModel):
 @router.post("", status_code=201)
 async def create(body: NewDashboard, request: Request, user: SignedIn, session: Session) -> dict:
     await direct_run_context(request.app.state, user, body.connection_id)  # refuses a database they can't use
-    dashboard = await create_dashboard(session, user.id, body.name, body.folder, body.connection_id)
+    schedule = _schedule_fields(body.schedule, request.app.state.settings.app_timezone)
+    dashboard = await create_dashboard(session, user.id, body.name, body.folder, body.connection_id, **schedule)
     return redact_for(user.role, await dashboard_view(session, user, dashboard))
 
 
@@ -91,10 +96,15 @@ async def get_one(dashboard_id: uuid.UUID, user: SignedIn, session: Session) -> 
 
 
 @router.patch("/{dashboard_id}")
-async def change(dashboard_id: uuid.UUID, body: DashboardChange, user: SignedIn, session: Session) -> dict:
+async def change(
+    dashboard_id: uuid.UUID, body: DashboardChange, request: Request, user: SignedIn, session: Session
+) -> dict:
     dashboard = await view_or_raise(session, user, dashboard_id)  # the reply holds the reports
     require_owner(user, dashboard)
-    dashboard = await update_dashboard(session, dashboard.id, **body.model_dump(exclude_unset=True))
+    fields = body.model_dump(exclude_unset=True)
+    if "schedule" in fields:
+        fields |= _schedule_fields(body.schedule, request.app.state.settings.app_timezone)
+    dashboard = await update_dashboard(session, dashboard.id, **fields)
     return redact_for(user.role, await dashboard_view(session, user, dashboard))
 
 
@@ -144,3 +154,14 @@ async def get_result(
     on_show = result_id in {r.last_result_id for r in await list_reports(session, dashboard.id)}
     result = await request.app.state.results.get(str(result_id)) if on_show else None
     return result_response(result, format)
+
+
+def _schedule_fields(schedule: str | None, tz: str) -> dict[str, Any]:
+    """What to store for this schedule, or for none. 422 if it can't be used."""
+    if schedule is None:
+        return {"schedule": None, "next_refresh_at": None}
+    try:
+        validate_schedule(schedule)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    return {"schedule": schedule, "next_refresh_at": next_run(schedule, datetime.now(UTC), tz)}

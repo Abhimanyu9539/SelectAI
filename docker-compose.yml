@@ -83,7 +83,7 @@ services:
     <<: *backend
     command: celery -A selectai.worker.celery_app worker --loglevel=info --concurrency=2
 
-  # Starts the nightly clean-up.
+  # Starts the scheduled dashboard refreshes and the nightly clean-up.
   beat:
     <<: *backend
     command: celery -A selectai.worker.celery_app beat --loglevel=info

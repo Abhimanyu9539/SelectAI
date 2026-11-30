@@ -18,6 +18,8 @@ from selectai.dashboards.refresh import RefreshDeps
 from selectai.query.dispatch import InlineDispatcher
 from selectai.query.service import QueryService
 from selectai.query.store import ResultStore
+from selectai.worker import tasks
+from selectai.worker.celery_app import celery_app
 from tests.fakes import FakeAnthropic
 from tests.fixtures.agent import agent_factory
 from tests.fixtures.api import make_app, seed_api_data, serve
@@ -96,6 +98,16 @@ async def service(db):
     client = aioredis.Redis.from_url(settings.redis_url)
     yield QueryService(sf, ResultStore(client, sf, ttl_s=60), settings, InlineDispatcher(sf, settings))
     await client.aclose()
+
+
+@pytest.fixture
+def eager_worker(app_db, monkeypatch):
+    """Tasks run when they are sent, on the test app database instead of the dev database."""
+    settings = get_settings().model_copy(update={"app_db_url": app_db})
+    monkeypatch.setattr(tasks, "get_settings", lambda: settings)
+    celery_app.conf.task_always_eager = True
+    yield
+    celery_app.conf.task_always_eager = False
 
 
 @pytest.fixture

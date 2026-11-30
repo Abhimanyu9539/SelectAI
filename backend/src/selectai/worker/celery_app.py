@@ -18,5 +18,11 @@ celery_app.conf.update(
     beat_schedule={
         # 02:00 UTC every night.
         "purge-expired": {"task": "selectai.purge_expired", "schedule": crontab(hour=2, minute=0)},
+        # Every minute. One that waited longer is dropped, so they don't pile up while the worker is down or busy.
+        "refresh-due-dashboards": {
+            "task": "selectai.refresh_due_dashboards",
+            "schedule": 60.0,
+            "options": {"expires": 60},
+        },
     },
 )

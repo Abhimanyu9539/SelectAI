@@ -7,12 +7,15 @@ from datetime import UTC, datetime
 from typing import Any
 
 import redis.asyncio as aioredis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from selectai.agent.gateway import make_client
+from selectai.appdb.models import Report
 from selectai.appdb.session import make_engine, session_factory
 from selectai.config import get_settings
-from selectai.dashboards.refresh import RefreshDeps, refresh_report
+from selectai.dashboards.refresh import RefreshDeps, claim_for_refresh, refresh_report
+from selectai.dashboards.schedule import due_dashboards
 from selectai.query.dispatch import InlineDispatcher, run_query
 from selectai.query.runner import QueryFailed, QueryTimeout
 from selectai.query.service import QueryService
@@ -63,6 +66,26 @@ def refresh_report_task(report_id: str) -> str:
             return await refresh_report(RefreshDeps(sf, service, client, settings), uuid.UUID(report_id))
 
     return _run_with_app_db(refresh)
+
+
+@celery_app.task(name="selectai.refresh_due_dashboards", ignore_result=True)
+def refresh_due_dashboards() -> int:
+    """Queue a refresh of every report on the dashboards that are due, except the manual ones. Returns how many."""
+    settings = get_settings()
+
+    async def claim(sf: async_sessionmaker[AsyncSession]) -> list[uuid.UUID]:
+        now = datetime.now(UTC)
+        async with sf() as session:
+            due = await due_dashboards(session, now, settings.app_timezone)
+            reports = await session.scalars(
+                select(Report.id).where(Report.dashboard_id.in_(due), Report.refresh_mode == "with_dashboard")
+            )
+            return await claim_for_refresh(session, list(reports), now, settings.refresh_stale_after_s)
+
+    claimed = _run_with_app_db(claim)
+    for report_id in claimed:
+        refresh_report_task.delay(str(report_id))
+    return len(claimed)
 
 
 @celery_app.task(name="selectai.purge_expired")
