@@ -1,9 +1,11 @@
-"""Refreshing a report: rerun its saved SQL as the dashboard's owner, then store what came of it.
+"""Refreshing a report: rerun its saved SQL as the dashboard's owner, then store what came of it and an insight.
 
 Callers claim a report first, so two refreshes of the same one don't run at once. The owner's access and scan limit
 are read again for every refresh, and the SQL goes through every QueryService check like any other query.
 """
 
+import asyncio
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -13,15 +15,21 @@ import anthropic
 from sqlalchemy import or_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from selectai.agent.specs import ChartSpec
 from selectai.appdb.models import Dashboard, Report, User
 from selectai.appdb.saved_queries import get_saved_query
 from selectai.config import Settings
 from selectai.connections.registry import NoAccess
+from selectai.dashboards.insight import write_insight
 from selectai.dashboards.store import get_dashboard, get_report, update_report
 from selectai.query.context import query_context_for
 from selectai.query.estimate import describe_duration
+from selectai.query.results import QueryResult
 from selectai.query.service import QueryContext, QueryService, RunOutcome
 
+log = logging.getLogger(__name__)
+
+INSIGHT_TIMEOUT_S = 60  # the report stays "refreshing" until its insight is written
 OWNER_OFF = "The dashboard owner's account is turned off."
 OWNER_WITHOUT_ACCESS = "The dashboard owner no longer has access to this database."
 DATABASE_OFF = "This database is turned off."
@@ -130,7 +138,21 @@ async def _rerun(deps: RefreshDeps, report_id: uuid.UUID) -> dict[str, Any] | No
         "last_run_id": outcome.run_id,
         "last_result_id": uuid.UUID(outcome.result.result_id),
         "last_refreshed_at": datetime.now(UTC),
+        "insight": await _insight(deps, dashboard, report, outcome.result),
     }
+
+
+async def _insight(deps: RefreshDeps, dashboard: Dashboard, report: Report, result: QueryResult) -> str | None:
+    """The line about the new result, or None. A model call that fails or hangs never fails the refresh."""
+    if not dashboard.insights_on or deps.client is None:
+        return None
+    try:
+        chart = ChartSpec.model_validate(report.chart_spec) if report.chart_spec else None
+        async with asyncio.timeout(INSIGHT_TIMEOUT_S):
+            return await write_insight(deps.client, report.name, chart, result, deps.settings)
+    except Exception:
+        log.warning("No insight for report %s", report.id, exc_info=True)
+        return None
 
 
 def _failed(reason: str) -> dict[str, Any]:

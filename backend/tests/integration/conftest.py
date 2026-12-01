@@ -1,6 +1,6 @@
 import asyncio
 from argparse import Namespace
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, nullcontext
 from pathlib import Path
 
 import httpx
@@ -102,9 +102,13 @@ async def service(db):
 
 @pytest.fixture
 def eager_worker(app_db, monkeypatch):
-    """Tasks run when they are sent, on the test app database instead of the dev database."""
+    """Tasks run when they are sent, on the test app database instead of the dev database.
+
+    Their model client is a FakeAnthropic with an empty script, so a refresh never calls the paid model.
+    """
     settings = get_settings().model_copy(update={"app_db_url": app_db})
     monkeypatch.setattr(tasks, "get_settings", lambda: settings)
+    monkeypatch.setattr(tasks, "make_client", lambda settings: nullcontext(FakeAnthropic([])))
     celery_app.conf.task_always_eager = True
     yield
     celery_app.conf.task_always_eager = False

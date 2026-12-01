@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # Dashboards
     app_timezone: str = "UTC"  # refresh schedules are read in it, for example "Asia/Kolkata"
     refresh_stale_after_s: int = 600  # after this, a report still refreshing can be claimed again
+    insight_effort: Literal["low", "medium", "high"] = "low"
+    insight_max_tokens: int = 2000
 
     # Tracing
     otlp_endpoint: str = "http://localhost:4317"
