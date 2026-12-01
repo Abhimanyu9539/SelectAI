@@ -1,4 +1,4 @@
-"""Dashboards in the app database: the dashboards themselves, their reports, share lists and comment counts.
+"""Dashboards in the app database: the dashboards themselves, their reports, share lists and comments.
 
 Also the grid: where a new report goes, and what fits.
 """
@@ -195,6 +195,36 @@ async def set_shares(session: AsyncSession, dashboard_id: uuid.UUID, user_ids: l
         rows = [{"dashboard_id": dashboard_id, "user_id": user_id} for user_id in user_ids]
         await session.execute(insert(DashboardShare).values(rows).on_conflict_do_nothing())
     await session.commit()
+
+
+async def add_comment(session: AsyncSession, report_id: uuid.UUID, user_id: uuid.UUID, body: str) -> ReportComment:
+    comment = ReportComment(report_id=report_id, user_id=user_id, body=body)
+    session.add(comment)
+    await session.commit()
+    await session.refresh(comment)  # loads the server defaults
+    return comment
+
+
+async def list_comments(session: AsyncSession, report_id: uuid.UUID) -> list[tuple[ReportComment, str]]:
+    """The report's comments with their authors' names, the oldest first."""
+    rows = await session.execute(
+        select(ReportComment, User.name)
+        .join(User, User.id == ReportComment.user_id)
+        .where(ReportComment.report_id == report_id)
+        .order_by(ReportComment.created_at)
+    )
+    return [(comment, name) for comment, name in rows]
+
+
+async def get_comment(session: AsyncSession, id: uuid.UUID) -> ReportComment | None:
+    return await session.get(ReportComment, id)
+
+
+async def delete_comment(session: AsyncSession, id: uuid.UUID) -> None:
+    comment = await session.get(ReportComment, id)
+    if comment is not None:
+        await session.delete(comment)
+        await session.commit()
 
 
 async def comment_counts(session: AsyncSession, dashboard_id: uuid.UUID) -> dict[uuid.UUID, int]:
