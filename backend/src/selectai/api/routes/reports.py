@@ -1,10 +1,12 @@
 """Reports: put an answer or a saved query on a dashboard, then change, refresh or remove it.
 
-Only the dashboard's owner changes its reports; anyone who may view the dashboard refreshes them.
+Only the dashboard's owner changes its reports; anyone who may view the dashboard refreshes them. A report over the
+scan limit waits for the owner or an admin to approve it, or for the owner to put a narrower answer in its place.
 PUT /dashboards/{id}/layout arranges them.
 """
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -23,11 +25,13 @@ from selectai.api.dashboards import (
 )
 from selectai.api.deps import CurrentUser, SignedIn, get_session
 from selectai.api.redact import redact_for
+from selectai.api.routes.conversations import start_conversation
 from selectai.api.routes.dashboards import MAX_NAME, Name
 from selectai.api.routes.saved_queries import NOT_FOUND as NO_SAVED_QUERY
-from selectai.api.saving import save_shown_query, shown_query
-from selectai.appdb.models import Dashboard, QueryRun, SavedQuery
+from selectai.api.saving import ShownQuery, save_shown_query, shown_query
+from selectai.appdb.models import Dashboard, QueryRun, Report, SavedQuery
 from selectai.appdb.saved_queries import get_saved_query
+from selectai.dashboards.refresh import OwnerCantRun, claim_for_refresh, owner_context
 from selectai.dashboards.store import (
     GridItem,
     comment_counts,
@@ -38,12 +42,17 @@ from selectai.dashboards.store import (
     next_slot,
     update_report,
 )
+from selectai.query.parse import QueryRejected
+from selectai.query.runner import QueryFailed
 
 router = APIRouter(tags=["reports"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 RefreshMode = Literal["with_dashboard", "manual"]
 REFRESHING = "This report is already refreshing."
+CANT_APPROVE = "Only the dashboard owner or an admin can approve this report."
+NOT_WAITING = "This report doesn't need approval."
+NARROWER = "Only include the last 7 days."
 
 
 class ReportIn(BaseModel):
@@ -71,6 +80,11 @@ class ReportChange(BaseModel):
     refresh_mode: RefreshMode = "with_dashboard"
 
 
+class AnswerRef(BaseModel):
+    conversation_id: uuid.UUID
+    turn: int
+
+
 @router.post("/dashboards/{dashboard_id}/reports", status_code=201)
 async def add_report(
     dashboard_id: uuid.UUID, body: ReportIn, request: Request, user: SignedIn, session: Session
@@ -79,7 +93,9 @@ async def add_report(
     dashboard = await view_or_raise(session, user, dashboard_id)
     require_owner(user, dashboard)
     if body.saved_query_id is None:
-        saved, result = await _from_answer(request.app.state.store, session, user, dashboard, body)
+        store = request.app.state.store
+        shown = await _fitting_answer(store, session, user, dashboard, body.conversation_id, body.turn)
+        saved, result = await _save_answer(session, user, shown)
     else:
         saved, result = await _from_saved_query(session, user, dashboard, body.saved_query_id)
 
@@ -120,10 +136,65 @@ async def change(report_id: uuid.UUID, body: ReportChange, request: Request, use
 @router.post("/reports/{report_id}/refresh", status_code=202)
 async def refresh(report_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> dict:
     report, _ = await view_report_or_raise(session, user, report_id)
-    queued = await start_refresh(request.app.state, session, [report.id])
-    if not queued:
+    return await _refresh_one(request.app.state, session, report)
+
+
+@router.post("/reports/{report_id}/approve", status_code=202)
+async def approve(report_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> dict:
+    """Let this SQL go over the owner's scan limit from now on, and refresh. Changed SQL needs a new approval."""
+    state = request.app.state
+    report, dashboard = await view_report_or_raise(session, user, report_id)
+    if dashboard.owner_id != user.id and user.role != "admin":
+        raise HTTPException(403, CANT_APPROVE)
+    if report.status != "needs_approval":
+        raise HTTPException(409, NOT_WAITING)
+    saved = await get_saved_query(session, report.saved_query_id)
+    try:
+        # The owner's context, whoever approves: a refresh runs as the owner and looks for the owner's approval.
+        ctx = await owner_context(session, dashboard, report)
+        await state.query_service.record_approval(ctx, saved.sql, approved_by=user.id)
+    except OwnerCantRun as e:
+        raise HTTPException(409, str(e)) from None
+    except (QueryRejected, QueryFailed) as e:
+        raise HTTPException(422, str(e)) from None
+    return await _refresh_one(state, session, report)
+
+
+@router.post("/reports/{report_id}/narrow", status_code=201)
+async def narrow(report_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> dict:
+    """Ask the report's question again for the last 7 days only. PUT /reports/{id}/source then takes the answer."""
+    report, dashboard = await view_report_or_raise(session, user, report_id)
+    require_owner(user, dashboard)
+    saved = await get_saved_query(session, report.saved_query_id)
+    question = f"{saved.question.strip()} {NARROWER}"
+    return {"conversation_id": await start_conversation(request.app.state, user, dashboard.connection_id, question)}
+
+
+@router.put("/reports/{report_id}/source")
+async def replace_source(
+    report_id: uuid.UUID, body: AnswerRef, request: Request, user: SignedIn, session: Session
+) -> dict:
+    """Show this answer in the report instead. It becomes a new saved query, and the old one stays."""
+    state = request.app.state
+    report, dashboard = await view_report_or_raise(session, user, report_id)
+    require_owner(user, dashboard)
+    shown = await _fitting_answer(state.store, session, user, dashboard, body.conversation_id, body.turn)
+    # Claimed like for a refresh: one that is still running would put the old query's result back when it ends.
+    if not await claim_for_refresh(session, [report.id], datetime.now(UTC), state.settings.refresh_stale_after_s):
         raise HTTPException(409, REFRESHING)
-    return {"queued": queued}
+    saved, result = await _save_answer(session, user, shown)
+    report = await update_report(
+        session,
+        report.id,
+        saved_query_id=saved.id,
+        chart_spec=saved.chart_spec,
+        status_detail=None,
+        insight=None,
+        refresh_started_at=None,
+        **result,
+    )
+    comments = await comment_counts(session, dashboard.id)
+    return redact_for(user.role, report_view(report, saved, comments.get(report.id, 0)))
 
 
 @router.delete("/reports/{report_id}", status_code=204)
@@ -133,13 +204,26 @@ async def delete(report_id: uuid.UUID, user: SignedIn, session: Session) -> None
     await delete_report(session, report.id)
 
 
-async def _from_answer(
-    store, session: AsyncSession, user: CurrentUser, dashboard: Dashboard, body: ReportIn
+async def _refresh_one(app_state, session: AsyncSession, report: Report) -> dict[str, list[uuid.UUID]]:
+    queued = await start_refresh(app_state, session, [report.id])
+    if not queued:
+        raise HTTPException(409, REFRESHING)
+    return {"queued": queued}
+
+
+async def _fitting_answer(
+    store, session: AsyncSession, user: CurrentUser, dashboard: Dashboard, conversation_id: uuid.UUID, turn: int
+) -> ShownQuery:
+    """What the answer shows, if it may go on the dashboard. Nothing is saved yet, so a refusal leaves nothing behind."""
+    shown = await shown_query(store, user, conversation_id, turn)
+    await require_fits(session, user, dashboard, shown.connection_id, shown.sql)
+    return shown
+
+
+async def _save_answer(
+    session: AsyncSession, user: CurrentUser, shown: ShownQuery
 ) -> tuple[SavedQuery, dict[str, Any]]:
     """A new saved query from the answer, and the report fields for the result it shows."""
-    shown = await shown_query(store, user, body.conversation_id, body.turn)
-    # Before saving, so a refused answer leaves no saved query behind.
-    await require_fits(session, user, dashboard, shown.connection_id, shown.sql)
     saved = await save_shown_query(session, user, shown)
     run = (await session.scalars(select(QueryRun).where(QueryRun.result_id == shown.result_id))).one()
     result = {

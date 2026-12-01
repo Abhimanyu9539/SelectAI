@@ -54,16 +54,7 @@ class FollowUp(BaseModel):
 
 @router.post("", status_code=201)
 async def create_conversation(body: NewConversation, request: Request, user: SignedIn) -> dict:
-    state = request.app.state
-    # Built before the conversation exists, so an unknown connection leaves nothing behind.
-    tctx = await _tool_context(state, user, body.connection_id, None)
-    if tctx.query.connection.status == "disabled":
-        raise HTTPException(409, TURNED_OFF)
-    cid = await state.store.create(user.id, body.connection_id, body.question)
-    tctx = ToolContext(replace(tctx.query, conversation_id=cid), tctx.service)
-    await state.agent.start_turn(cid, body.question, tctx, today_for(state.settings), first=True)
-    _in_background(state, state.agent.run_turn(cid, tctx))
-    return {"id": cid}
+    return {"id": await start_conversation(request.app.state, user, body.connection_id, body.question)}
 
 
 @router.post("/{conversation_id}/messages", status_code=202)
@@ -168,6 +159,22 @@ async def reset_result(conversation_id: uuid.UUID, turn: int, request: Request, 
     """Back to Select AI's SQL: its result and its chart, without the edits (see POST /queries/run)."""
     row, _ = await answered_turn(request.app.state, user, conversation_id, turn)
     await request.app.state.store.clear_override(row.id, turn, ["result_id", "sql", "sql_edited", "chart"])
+
+
+async def start_conversation(app_state, user: CurrentUser, connection_id: str, question: str) -> uuid.UUID:
+    """A new conversation of the user's, with its first turn running in the background.
+
+    404 for an unknown database, 403 without access to it, and 409 if it is turned off.
+    """
+    # Built before the conversation exists, so an unknown connection leaves nothing behind.
+    tctx = await _tool_context(app_state, user, connection_id, None)
+    if tctx.query.connection.status == "disabled":
+        raise HTTPException(409, TURNED_OFF)
+    cid = await app_state.store.create(user.id, connection_id, question)
+    tctx = ToolContext(replace(tctx.query, conversation_id=cid), tctx.service)
+    await app_state.agent.start_turn(cid, question, tctx, today_for(app_state.settings), first=True)
+    _in_background(app_state, app_state.agent.run_turn(cid, tctx))
+    return cid
 
 
 async def answered_turn(

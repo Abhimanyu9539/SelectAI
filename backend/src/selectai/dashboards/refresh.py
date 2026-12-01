@@ -13,19 +13,23 @@ import anthropic
 from sqlalchemy import or_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from selectai.appdb.models import Report, User
+from selectai.appdb.models import Dashboard, Report, User
 from selectai.appdb.saved_queries import get_saved_query
 from selectai.config import Settings
 from selectai.connections.registry import NoAccess
 from selectai.dashboards.store import get_dashboard, get_report, update_report
 from selectai.query.context import query_context_for
 from selectai.query.estimate import describe_duration
-from selectai.query.service import QueryService, RunOutcome
+from selectai.query.service import QueryContext, QueryService, RunOutcome
 
 OWNER_OFF = "The dashboard owner's account is turned off."
 OWNER_WITHOUT_ACCESS = "The dashboard owner no longer has access to this database."
 DATABASE_OFF = "This database is turned off."
 REMOVED = "removed"
+
+
+class OwnerCantRun(Exception):
+    """Why the dashboard's owner can't run any query on its database now."""
 
 
 @dataclass(frozen=True)
@@ -81,6 +85,27 @@ def approval_detail(o: RunOutcome) -> dict[str, Any]:
     }
 
 
+async def owner_context(session: AsyncSession, dashboard: Dashboard, report: Report) -> QueryContext:
+    """What the report's query runs in: the dashboard owner's access as it is now. Raises OwnerCantRun."""
+    owner = await session.get(User, dashboard.owner_id)
+    if not owner.is_active:
+        raise OwnerCantRun(OWNER_OFF)
+    try:
+        ctx = await query_context_for(
+            session,
+            owner.id,
+            owner.role,
+            dashboard.connection_id,
+            saved_query_id=report.saved_query_id,
+            report_id=report.id,
+        )
+    except NoAccess:
+        raise OwnerCantRun(OWNER_WITHOUT_ACCESS) from None
+    if ctx.connection.status == "disabled":
+        raise OwnerCantRun(DATABASE_OFF)
+    return ctx
+
+
 async def _rerun(deps: RefreshDeps, report_id: uuid.UUID) -> dict[str, Any] | None:
     """Run the report's saved SQL as the owner. Returns the report fields to change, or None without a report."""
     async with deps.session_factory() as session:  # closed before the query, which can take minutes
@@ -89,22 +114,10 @@ async def _rerun(deps: RefreshDeps, report_id: uuid.UUID) -> dict[str, Any] | No
             return None
         dashboard = await get_dashboard(session, report.dashboard_id)
         saved = await get_saved_query(session, report.saved_query_id)
-        owner = await session.get(User, dashboard.owner_id)
-        if not owner.is_active:
-            return _failed(OWNER_OFF)
         try:
-            ctx = await query_context_for(
-                session,
-                owner.id,
-                owner.role,
-                dashboard.connection_id,
-                saved_query_id=saved.id,
-                report_id=report.id,
-            )
-        except NoAccess:
-            return _failed(OWNER_WITHOUT_ACCESS)
-    if ctx.connection.status == "disabled":
-        return _failed(DATABASE_OFF)
+            ctx = await owner_context(session, dashboard, report)
+        except OwnerCantRun as e:
+            return _failed(str(e))
 
     outcome = await deps.service.run(ctx, saved.sql)
     if outcome.status == "needs_approval":
