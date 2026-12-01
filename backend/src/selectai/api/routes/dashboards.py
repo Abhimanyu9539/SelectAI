@@ -1,4 +1,4 @@
-"""Dashboards: make, list, view, change, arrange, refresh and delete them, and read their reports' results.
+"""Dashboards: make, list, view, change, arrange, share, refresh and delete them, and read their reports' results.
 
 Only the owner changes a dashboard. The people on its share list view and refresh it, and staff never get a report's
 SQL.
@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from selectai.api.dashboards import (
@@ -24,7 +25,9 @@ from selectai.api.deps import SignedIn, get_session
 from selectai.api.redact import redact_for
 from selectai.api.routes.results import result_response
 from selectai.api.runs import direct_run_context
-from selectai.dashboards.access import can_see_data
+from selectai.appdb.models import Dashboard, User
+from selectai.connections.registry import get_connection
+from selectai.dashboards.access import can_see_data, dashboard_tables, first_hidden_table
 from selectai.dashboards.schedule import next_run, validate_schedule
 from selectai.dashboards.store import (
     GridItem,
@@ -34,6 +37,8 @@ from selectai.dashboards.store import (
     list_dashboards_for,
     list_reports,
     set_layout,
+    set_shares,
+    shared_users,
     update_dashboard,
 )
 
@@ -45,6 +50,7 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 Folder = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
 INCOMPLETE_LAYOUT = "The layout must list every report once."
 OFF_GRID = "The layout doesn't fit the 12-column grid."
+NO_USER = "User not found."
 
 
 class NewDashboard(BaseModel):
@@ -69,6 +75,10 @@ class LayoutItem(BaseModel):
     y: int
     w: int
     h: int
+
+
+class ShareList(BaseModel):
+    user_ids: list[uuid.UUID]
 
 
 @router.post("", status_code=201)
@@ -124,6 +134,28 @@ async def arrange(
     return layout
 
 
+@router.get("/{dashboard_id}/shares")
+async def get_shares(dashboard_id: uuid.UUID, user: SignedIn, session: Session) -> list[dict]:
+    dashboard = await view_or_raise(session, user, dashboard_id)
+    require_owner(user, dashboard)
+    return await _share_list(session, dashboard)
+
+
+@router.put("/{dashboard_id}/shares")
+async def share(dashboard_id: uuid.UUID, body: ShareList, user: SignedIn, session: Session) -> list[dict]:
+    """Replace the share list. Everyone on it must be able to see all the data, or nothing changes."""
+    dashboard = await view_or_raise(session, user, dashboard_id)
+    require_owner(user, dashboard)
+    user_ids = set(body.user_ids) - {dashboard.owner_id}
+    people = list(await session.scalars(select(User).where(User.id.in_(user_ids)).order_by(User.name)))
+    if len(people) != len(user_ids):
+        raise HTTPException(422, NO_USER)
+    for person in people:
+        await _require_can_view(session, person, dashboard)
+    await set_shares(session, dashboard.id, [p.id for p in people])
+    return await _share_list(session, dashboard)
+
+
 @router.post("/{dashboard_id}/refresh", status_code=202)
 async def refresh_all(dashboard_id: uuid.UUID, request: Request, user: SignedIn, session: Session) -> dict:
     """Every report, the manual ones included, except those that are refreshing already."""
@@ -154,6 +186,23 @@ async def get_result(
     on_show = result_id in {r.last_result_id for r in await list_reports(session, dashboard.id)}
     result = await request.app.state.results.get(str(result_id)) if on_show else None
     return result_response(result, format)
+
+
+async def _share_list(session: AsyncSession, dashboard: Dashboard) -> list[dict]:
+    return [{"user_id": u.id, "name": u.name, "email": u.email} for u in await shared_users(session, dashboard.id)]
+
+
+async def _require_can_view(session: AsyncSession, person: User, dashboard: Dashboard) -> None:
+    """422 for an account that's off, or that may not see the database or one of the tables the reports use."""
+    if not person.is_active:
+        raise HTTPException(422, f"{person.name}'s account is turned off.")
+    if await can_see_data(session, person.id, person.role, dashboard):
+        return
+    connection = await get_connection(session, dashboard.connection_id)
+    tables = await dashboard_tables(session, dashboard.id)
+    # Without reports there's no table to name, so it's the database they can't see.
+    hidden = await first_hidden_table(session, person.id, person.role, connection.id, tables) or connection.name
+    raise HTTPException(422, f"{person.name} can't see {hidden}, so you can't share this dashboard with them.")
 
 
 def _schedule_fields(schedule: str | None, tz: str) -> dict[str, Any]:

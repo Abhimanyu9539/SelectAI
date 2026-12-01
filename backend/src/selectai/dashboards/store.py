@@ -8,7 +8,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from selectai.agent.specs import ChartSpec
@@ -181,6 +182,19 @@ async def shared_users(session: AsyncSession, dashboard_id: uuid.UUID) -> list[U
     """The people on the share list, by name."""
     query = select(User).join(DashboardShare, DashboardShare.user_id == User.id)
     return list(await session.scalars(query.where(DashboardShare.dashboard_id == dashboard_id).order_by(User.name)))
+
+
+async def set_shares(session: AsyncSession, dashboard_id: uuid.UUID, user_ids: list[uuid.UUID]) -> None:
+    """Make these people, and nobody else, the share list."""
+    await session.execute(
+        delete(DashboardShare).where(
+            DashboardShare.dashboard_id == dashboard_id, DashboardShare.user_id.not_in(user_ids)
+        )
+    )
+    if user_ids:
+        rows = [{"dashboard_id": dashboard_id, "user_id": user_id} for user_id in user_ids]
+        await session.execute(insert(DashboardShare).values(rows).on_conflict_do_nothing())
+    await session.commit()
 
 
 async def comment_counts(session: AsyncSession, dashboard_id: uuid.UUID) -> dict[uuid.UUID, int]:

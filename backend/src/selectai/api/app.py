@@ -110,6 +110,7 @@ def create_app(
     app.include_router(feedback.router)
     app.include_router(connections.router)
     app.include_router(users.router)
+    app.include_router(users.lookup_router)
     app.include_router(access.router)
     app.include_router(glossary.router)
     app.include_router(examples.router)
