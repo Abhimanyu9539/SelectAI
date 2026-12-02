@@ -37,8 +37,8 @@ def draft_text(connection_id: str, examples: list[ExampleRow]) -> str:
             id=f"{connection_id}-v{e.id}",
             category="verified",
             question=e.question,
-            # The runner fills in {today} with str.format, so braces that are part of the SQL are doubled.
-            reference_sql=e.sql.replace("{", "{{").replace("}", "}}"),
+            # The runner fills in {today} with str.format, so every other brace in the SQL is doubled.
+            reference_sql=e.sql.replace("{", "{{").replace("}", "}}").replace("{{today}}", "{today}"),
         )
         for e in examples
     ]

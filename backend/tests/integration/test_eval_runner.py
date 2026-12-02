@@ -172,3 +172,12 @@ async def test_pause_ok_says_if_the_expected_pause_happened(eval_env):
 
     env = await eval_env(run_reference_script())
     assert (await run_case(env, result_case(REFERENCE))).pause_ok is None
+
+
+async def test_today_in_the_models_sql_is_the_evals_today(eval_env):
+    script = [
+        msg(tool_use("t1", "run_sql", sql=REFERENCE), stop_reason="tool_use"),
+        answer_with_last_result({**GOOD_ANSWER, "chart": None}),
+    ]
+    r = await run_case(await eval_env(script), result_case(REFERENCE))
+    assert (r.passed, r.reason) == (True, "ok")

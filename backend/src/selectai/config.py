@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     price_cache_read_per_mtok: float = 0.20
     price_cache_write_per_mtok: float = 5.0
 
+    @property
+    def today(self) -> date:
+        return self.fixed_today or date.today()
+
 
 @lru_cache
 def get_settings() -> Settings:

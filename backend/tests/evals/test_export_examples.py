@@ -77,3 +77,11 @@ def test_the_runner_can_leave_the_examples_out(monkeypatch, flags, use_examples)
 
     assert stopped.value.code == 0
     assert calls == [{"use_examples": use_examples}]
+
+
+def test_today_in_the_sql_is_left_for_the_runner_to_fill_in(tmp_path):
+    sql = "SELECT name FROM mills WHERE commissioned < DATE '{today}' AND mill_code ~ '^M[0-9]{1,2}$'"
+
+    [case] = load(tmp_path, example(1, "Which mills?", sql)).cases
+
+    assert case.reference_sql.format(today="2026-12-20") == sql.replace("{today}", "2026-12-20")

@@ -30,6 +30,9 @@ from selectai.query.rowcap import apply_row_cap
 from selectai.query.runner import QueryFailed, QueryTimeout, get_engine, query_error
 from selectai.query.store import ResultStore
 
+# Written in SQL as '{today}'. Each run fills in today's date, so a saved query's period moves forward every day.
+TODAY = "{today}"
+
 
 @dataclass(frozen=True)
 class QueryContext:
@@ -282,7 +285,9 @@ class QueryService:
         """Parse check, allow-list, row cap, hash and scan estimate. Raises QueryRejected or QueryFailed."""
         parsed = validate_select(sql, ctx.connection.dialect)
         check_access(parsed, ctx.catalog, ctx.policy)
-        final_sql = apply_row_cap(parsed, self.settings.row_cap + 1)
+        today = self.settings.today.isoformat()
+        final_sql = apply_row_cap(parsed, self.settings.row_cap + 1).replace(TODAY, today)
+        # Of the SQL as written, before the date goes in, so an approval still holds on the next day.
         sql_hash = approval_hash(ctx.connection.id, ctx.user_id, normalize_sql(parsed))
 
         async with self.session_factory() as session:
@@ -293,7 +298,7 @@ class QueryService:
         estimate = await asyncio.to_thread(
             _estimate,
             url,
-            parsed.expression.sql(dialect=parsed.dialect),
+            parsed.expression.sql(dialect=parsed.dialect).replace(TODAY, today),
             self.settings.normal_timeout_s,
         )
 

@@ -1,6 +1,16 @@
 """What Claude sends to each tool. The tool definitions' input schemas are built from these models."""
 
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Sql = Annotated[
+    str,
+    Field(
+        description="A date that depends on today is written with the placeholder '{today}', braces included, as in "
+        "DATE '{today}' - 14. The app puts that day's date there on every run."
+    ),
+]
 
 
 class SearchSchemaInput(BaseModel):
@@ -40,19 +50,19 @@ class AskUserInput(BaseModel):
 class CheckSqlInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sql: str
+    sql: Sql
 
 
 class RequestGoAheadInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sql: str
+    sql: Sql
     reason: str
-    narrower_sql: str
+    narrower_sql: Sql
     narrower_label: str
 
 
 class RunSqlInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sql: str
+    sql: Sql

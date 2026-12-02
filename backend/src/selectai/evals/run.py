@@ -118,6 +118,7 @@ async def make_env(
     use_examples: bool = True,
 ) -> Env:
     """The agent and services for one connection, as the eval user: an admin whose scan limit is scan_limit."""
+    settings = settings.model_copy(update={"fixed_today": today})  # the queries' {today} is the agent's today
     results = ResultStore(redis, sf, settings.result_cache_ttl_s)
     service = QueryService(sf, results, settings, InlineDispatcher(sf, settings))
     agent = Agent(client, settings, ConversationStore(sf), EventBus())

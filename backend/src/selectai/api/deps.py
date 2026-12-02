@@ -71,7 +71,7 @@ async def owned_conversation(app_state, user: CurrentUser, conversation_id: uuid
 
 
 def today_for(settings: Settings) -> date:
-    return settings.fixed_today or date.today()
+    return settings.today
 
 
 async def build_tool_context(
