@@ -11,6 +11,7 @@ import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { ChartView } from "@/components/ChartView";
 import { DeleteSavedQueryDialog } from "@/components/DeleteSavedQueryDialog";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
+import { PinDialog } from "@/components/PinDialog";
 import { PromoteButton } from "@/components/PromoteButton";
 import { Guardrails } from "@/components/QueryDetails";
 import { ResultTable } from "@/components/ResultTable";
@@ -22,6 +23,7 @@ import { apiFetch, useResult } from "@/lib/api";
 import { kpiShowsWholeResult } from "@/lib/chart";
 import { chartOrDefault } from "@/lib/chartSettings";
 import { engineName } from "@/lib/format";
+import { defaultReportName } from "@/lib/pinFlow";
 import type { ChartSpec, Connection, ResultColumn, SavedQuery } from "@/lib/types";
 import { useDirectRun } from "@/lib/useDirectRun";
 import { useSubmit } from "@/lib/useSubmit";
@@ -163,6 +165,12 @@ function Opened({ saved }: { saved: SavedQuery }) {
           <SqlPanel query={saved} engine={engine} title="SQL" onSave={saveSql} />
 
           <div className="flex flex-wrap items-center gap-3">
+            <PinDialog
+              label="Add to dashboard"
+              source={{ saved_query_id: saved.id }}
+              connectionId={saved.connection_id}
+              name={defaultReportName(saved.chart_spec, saved.question)}
+            />
             {/* Only admins get the SQL, and only they can promote. */}
             {saved.sql && (
               <PromoteButton

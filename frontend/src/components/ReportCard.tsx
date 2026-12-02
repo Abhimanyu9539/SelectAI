@@ -49,14 +49,15 @@ export function ReportCard({
   const { data, error } = useResult(report.last_result_id, resultUrl);
   const chart = useRef<ReactEChartsCore>(null);
 
-  // The settings panel covers part of a small screen, so the card moves to the part it leaves.
+  // A report that was just pinned can be far down. And the settings panel covers part of a small screen, so the card
+  // moves to the part it leaves.
   const card = useRef<HTMLElement>(null);
   const settingsOpen = openChart !== null;
   useEffect(() => {
-    if (settingsOpen) {
+    if (justPinned || settingsOpen) {
       card.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [settingsOpen]);
+  }, [justPinned, settingsOpen]);
 
   const spec = openChart ?? report.chart_spec;
   const isKpi = spec?.type === "kpi";

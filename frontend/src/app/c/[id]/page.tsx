@@ -14,6 +14,8 @@ import { FeedbackButtons } from "@/components/FeedbackButtons";
 import { FollowUpBox } from "@/components/FollowUpBox";
 import { GoAheadCard } from "@/components/GoAheadCard";
 import { LogoMark } from "@/components/LogoMark";
+import { PinDialog } from "@/components/PinDialog";
+import { PinWhenReady } from "@/components/PinWhenReady";
 import { Guardrails, QueryDetails, TablesUsed } from "@/components/QueryDetails";
 import { SaveQueryButton } from "@/components/SaveQueryButton";
 import { ShareDialog } from "@/components/ShareDialog";
@@ -24,6 +26,7 @@ import { ApiError, apiFetch, useResult } from "@/lib/api";
 import type { TurnView } from "@/lib/events";
 import { engineName } from "@/lib/format";
 import { chartFor, effectiveResultId, isSqlEdited, type TurnOverride } from "@/lib/overrides";
+import { defaultReportName, pinIntent, type PinIntent } from "@/lib/pinFlow";
 import type { ChartSpec, Connection, ConversationDetail, Rating, ResultColumn } from "@/lib/types";
 import { useConversationStream } from "@/lib/useConversationStream";
 import { useSubmit } from "@/lib/useSubmit";
@@ -32,24 +35,25 @@ import { cn } from "@/lib/utils";
 /** The chart open in the settings panel, with the changes that aren't saved yet. */
 type EditedChart = { turn: number; spec: ChartSpec; columns: ResultColumn[] };
 
-export default function ConversationPage({ params }: PageProps<"/c/[id]">) {
+export default function ConversationPage({ params, searchParams }: PageProps<"/c/[id]">) {
   // The id is only known per request, so the page shell prerenders this fallback.
   return (
     <Suspense fallback={<p className="px-6 py-10 text-muted-foreground">Loading the conversation…</p>}>
-      <ConversationById params={params} />
+      <ConversationById params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-function ConversationById({ params }: Pick<PageProps<"/c/[id]">, "params">) {
-  // Not useParams: it follows the address bar, so the page would lose its id, and an edited query still running, when
-  // the user goes elsewhere.
+function ConversationById({ params, searchParams }: PageProps<"/c/[id]">) {
+  // Not useParams or useSearchParams: they follow the address bar, so the page would lose its id, and an edited query
+  // still running, when the user goes elsewhere.
   const { id } = use(params);
+  const intent = pinIntent(new URLSearchParams(use(searchParams) as Record<string, string>));
   // A fresh stream and view for each conversation.
-  return <Conversation key={id} id={id} />;
+  return <Conversation key={id} id={id} intent={intent} />;
 }
 
-function Conversation({ id }: { id: string }) {
+function Conversation({ id, intent }: { id: string; intent: PinIntent | null }) {
   const detail = useQuery({
     queryKey: ["conversation", id],
     queryFn: () => apiFetch<ConversationDetail>(`/conversations/${id}`),
@@ -131,6 +135,7 @@ function Conversation({ id }: { id: string }) {
   const title = detail.data?.title ?? view.turns[0]?.answer?.answer.title ?? "New conversation";
   const latest = view.turns.findLast((t) => t.answer);
   const lastTurn = view.turns.at(-1);
+  const pinTo = intent?.kind === "pin" ? intent.dashboardId : null;
   const canSend = view.status === "answered" || view.status === "failed";
   const overrides = detail.data?.overrides ?? {};
   // What Reset in the settings panel goes back to: the chart without the user's own.
@@ -160,11 +165,18 @@ function Conversation({ id }: { id: string }) {
           </div>
         </div>
       </div>
+      {pinTo && <PinWhenReady dashboardId={pinTo} conversationId={id} status={view.status} turn={lastTurn} />}
 
       {/* relative: absolutely placed children (like a running step's sr-only label) stay inside this scroll
           area. Otherwise they stretch the window, which then scrolls the headers away.
-          --turn is the space a turn has: the window less the top bar, the title, the padding and the follow-up box. */}
-      <div className="relative min-h-0 flex-1 overflow-y-auto [--turn:calc(100dvh-13.5rem)]">
+          --turn is the space a turn has: the window less the top bar, the title, the padding and the follow-up box,
+          and the note about pinning while there is one. */}
+      <div
+        className={cn(
+          "relative min-h-0 flex-1 overflow-y-auto",
+          pinTo ? "[--turn:calc(100dvh-16rem)]" : "[--turn:calc(100dvh-13.5rem)]",
+        )}
+      >
         <div className="mx-auto grid max-w-6xl gap-8 px-6 pt-5 pb-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pb-0">
           <div className="min-w-0">
             <div className="space-y-8">
@@ -309,13 +321,34 @@ function SqlEditedNote({ onBack }: { onBack: () => Promise<void> }) {
   );
 }
 
-/** What can be done with an answer's rows, once they're in: an expired result has nothing to export or save. */
-function AnswerActions({ resultId, conversationId, turn }: { resultId: string; conversationId: string; turn: number }) {
-  const result = useResult(resultId);
-  return result.data ? (
+/** What can be done with an answer's rows, once they're in: an expired result has nothing to export, save or pin. */
+function AnswerActions({
+  resultId,
+  conversationId,
+  connectionId,
+  turn,
+  override,
+}: {
+  resultId: string;
+  conversationId: string;
+  connectionId: string | undefined;
+  turn: TurnView;
+  override: TurnOverride | undefined;
+}) {
+  const { data } = useResult(resultId);
+  return data ? (
     <>
       <ExportCsvButton resultId={resultId} quiet />
-      <SaveQueryButton conversationId={conversationId} turn={turn} />
+      <SaveQueryButton conversationId={conversationId} turn={turn.turn} />
+      {connectionId && (
+        <PinDialog
+          quiet
+          label="Pin to dashboard"
+          source={{ conversation_id: conversationId, turn: turn.turn }}
+          connectionId={connectionId}
+          name={defaultReportName(chartFor(turn.answer?.answer, override, data.columns), turn.question)}
+        />
+      )}
     </>
   ) : null;
 }
@@ -418,8 +451,17 @@ function Turn({
           )}
           {turn.answer && (
             <div className="flex flex-wrap items-center border-t px-2 py-1.5">
-              {/* A fresh one for each result: "Saved" was about the one before. */}
-              {resultId && <AnswerActions key={resultId} resultId={resultId} conversationId={conversationId} turn={turn.turn} />}
+              {/* A fresh one for each result: "Saved" and "Pinned" were about the one before. */}
+              {resultId && (
+                <AnswerActions
+                  key={resultId}
+                  resultId={resultId}
+                  conversationId={conversationId}
+                  connectionId={connectionId}
+                  turn={turn}
+                  override={override}
+                />
+              )}
               <FeedbackButtons conversationId={conversationId} turn={turn.turn} rating={rating} />
             </div>
           )}

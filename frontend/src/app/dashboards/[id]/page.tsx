@@ -1,12 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ellipsis, LoaderCircle, RefreshCw, Settings, Trash2 } from "lucide-react";
+import { Ellipsis, LoaderCircle, Plus, RefreshCw, Settings, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useRef, useState } from "react";
 import type { Layout } from "react-grid-layout";
 
+import { AddReportBox } from "@/components/AddReportBox";
 import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { DashboardGrid } from "@/components/DashboardGrid";
 import { DashboardSettingsDialog } from "@/components/DashboardSettingsDialog";
@@ -113,6 +114,12 @@ function Dashboard({ dashboard }: { dashboard: DashboardView }) {
     setChart(saved && { reportId, columns, spec: saved });
   }
 
+  const question = useRef<HTMLInputElement>(null);
+  function goToAddReport() {
+    question.current?.focus({ preventScroll: true });
+    question.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   const problem = layout ? saving.error : refreshAll.error?.message;
 
   return (
@@ -169,6 +176,10 @@ function Dashboard({ dashboard }: { dashboard: DashboardView }) {
                   >
                     Edit layout
                   </Button>
+                  <Button size="lg" onClick={goToAddReport}>
+                    <Plus aria-hidden data-icon="inline-start" />
+                    Add report
+                  </Button>
                   <DashboardMenu dashboard={dashboard} />
                 </>
               )}
@@ -185,7 +196,9 @@ function Dashboard({ dashboard }: { dashboard: DashboardView }) {
         {reports.length === 0 ? (
           <div className="rounded-2xl border border-dashed bg-card px-6 py-12 text-center">
             <p className="font-medium">No reports yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">The reports on this dashboard show up here.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {is_owner ? "Ask a question below to add the first one." : "The reports on this dashboard show up here."}
+            </p>
           </div>
         ) : (
           // The settings are beside the grid, or on a smaller screen a sheet over the bottom half, as on the answer page.
@@ -225,6 +238,8 @@ function Dashboard({ dashboard }: { dashboard: DashboardView }) {
             )}
           </div>
         )}
+        {/* It leaves this page, and a layout being edited isn't saved yet. */}
+        {is_owner && !layout && <AddReportBox dashboard={dashboard} inputRef={question} />}
       </div>
     </main>
   );
