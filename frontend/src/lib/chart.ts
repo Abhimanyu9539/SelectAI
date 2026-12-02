@@ -94,6 +94,8 @@ export function chartSpecToOption(spec: ChartSpec, result: QueryResult): ECharts
     };
   });
 
+  // Without a title, what is under it moves up.
+  const titleRoom = spec.title ? 24 : 0;
   return {
     color: SERIES_COLORS,
     title: { text: spec.title, left: 0, top: 0, textStyle: { color: TEXT, fontSize: 15, fontWeight: 600 } },
@@ -101,8 +103,8 @@ export function chartSpecToOption(spec: ChartSpec, result: QueryResult): ECharts
     tooltip: { trigger: "axis", confine: true, valueFormatter: (value) => (typeof value === "number" ? value.toLocaleString() : String(value)) },
     // The legend gets its own row under the title, so the two never collide on a narrow screen. Just one row: names
     // that don't fit are behind its arrows, as a second row would run over the unit and the chart.
-    legend: { type: "scroll", show: series.length > 1, top: 24, left: 0, textStyle: { color: TEXT } },
-    grid: { left: 8, right: 16, top: series.length > 1 ? 74 : 52, bottom: 8 },
+    legend: { type: "scroll", show: series.length > 1, top: titleRoom, left: 0, textStyle: { color: TEXT } },
+    grid: { left: 8, right: 16, top: titleRoom + (series.length > 1 ? 50 : 28), bottom: 8 },
     xAxis: timeAxis
         ? {
             ...X_AXIS,

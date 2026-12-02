@@ -28,12 +28,13 @@ const STYLES: Item<SeriesSpec["style"]>[] = [
   { value: "dashed", label: "Dashed" },
 ];
 
-/** Changes one answer's chart. Every change goes to onChange, which redraws it; only Save and Reset send a request. */
+/** Changes one chart. Every change goes to onChange, which redraws it; only Save and Reset send a request. */
 export function ChartSettingsPanel({
   spec,
   columns,
   pick,
   describe,
+  onCard = false,
   onChange,
   onSave,
   onReset,
@@ -45,9 +46,11 @@ export function ChartSettingsPanel({
   pick: ChartSpec | null;
   /** Asks Select AI for the change in words. Left out when this chart isn't the one it would change. */
   describe?: Describe;
+  /** On a dashboard, a card shows its own name as the title, and Reset goes back to the saved query's chart. */
+  onCard?: boolean;
   onChange: (spec: ChartSpec) => void;
   onSave: (spec: ChartSpec) => Promise<void>;
-  /** Goes back to Select AI's pick. Left out for a saved query, which keeps only its own chart. */
+  /** Goes back to the chart it started with. Left out for a saved query, which keeps only its own chart. */
   onReset?: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -112,14 +115,16 @@ export function ChartSettingsPanel({
               value={spec.split_by}
               onPick={(value) => change({ kind: "split", value })}
             />
-            <label className="flex flex-col gap-1.5 font-medium">
-              Title
-              <Input
-                value={spec.title}
-                onChange={(event) => change({ kind: "title", value: event.target.value })}
-                className="h-9"
-              />
-            </label>
+            {!onCard && (
+              <label className="flex flex-col gap-1.5 font-medium">
+                Title
+                <Input
+                  value={spec.title}
+                  onChange={(event) => change({ kind: "title", value: event.target.value })}
+                  className="h-9"
+                />
+              </label>
+            )}
           </>
         )}
         {spec.type !== "table" && (
@@ -161,7 +166,7 @@ export function ChartSettingsPanel({
 
         {onReset && (
           <Button type="button" variant="outline" size="lg" className="w-full" disabled={pending} onClick={() => submit(onReset)}>
-            Reset to Select AI&rsquo;s pick
+            {onCard ? "Reset to the saved query’s chart" : "Reset to Select AI’s pick"}
           </Button>
         )}
 

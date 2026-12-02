@@ -30,10 +30,13 @@ export function ChartView({
   spec,
   result,
   panelRef,
+  label = `${spec.title}. The rows are in the ${panelRef ? "Table tab" : "table below"}.`,
 }: {
   spec: ChartSpec;
   result: QueryResult;
   panelRef?: RefObject<ReactEChartsCore | null>;
+  /** What a screen reader says for the chart. */
+  label?: string;
 }) {
   const chart = useRef<ReactEChartsCore>(null);
   // The canvas can't read CSS, so it gets the page's font by name.
@@ -58,7 +61,7 @@ export function ChartView({
   }
   if (panelRef) {
     return (
-      <figure role="img" aria-label={`${spec.title}. The rows are in the Table tab.`} className="h-full px-4 pt-2 pb-3">
+      <figure role="img" aria-label={label} className="h-full px-4 pt-2 pb-3">
         <ReactEChartsCore ref={panelRef} echarts={echarts} option={option} notMerge style={{ height: "100%" }} />
       </figure>
     );
@@ -66,7 +69,7 @@ export function ChartView({
   return (
     <div className="space-y-2">
       <ChartActions getInstance={() => chart.current?.getEchartsInstance()} title={spec.title} />
-      <figure role="img" aria-label={`${spec.title}. The rows are in the table below.`} className="overflow-hidden rounded-xl border p-4">
+      <figure role="img" aria-label={label} className="overflow-hidden rounded-xl border p-4">
         <ReactEChartsCore ref={chart} echarts={echarts} option={option} notMerge style={{ height: 320 }} />
       </figure>
     </div>

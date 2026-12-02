@@ -19,12 +19,15 @@ import { useSubmit } from "@/lib/useSubmit";
 export function DeleteDialog({
   url,
   title,
+  action = "Delete",
   children,
   onDeleted,
   onClose,
 }: {
   url: string | null;
   title: string;
+  /** What the button says. */
+  action?: string;
   /** What goes, and what that changes. */
   children: ReactNode;
   onDeleted: () => Promise<void>;
@@ -41,6 +44,7 @@ export function DeleteDialog({
             </DialogHeader>
             <Confirm
               url={url}
+              action={action}
               onDeleted={async () => {
                 await onDeleted();
                 onClose();
@@ -53,7 +57,7 @@ export function DeleteDialog({
   );
 }
 
-function Confirm({ url, onDeleted }: { url: string; onDeleted: () => Promise<void> }) {
+function Confirm({ url, action, onDeleted }: { url: string; action: string; onDeleted: () => Promise<void> }) {
   const { pending, error, submit } = useSubmit();
 
   async function remove() {
@@ -78,7 +82,7 @@ function Confirm({ url, onDeleted }: { url: string; onDeleted: () => Promise<voi
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
         <Button variant="destructive" disabled={pending} onClick={() => submit(remove)}>
-          Delete
+          {action}
         </Button>
       </DialogFooter>
     </>

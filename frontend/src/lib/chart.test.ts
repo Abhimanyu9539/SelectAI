@@ -174,6 +174,19 @@ describe("chartSpecToOption", () => {
     expect(legend.type).toBe("scroll");
   });
 
+  it("gives the title's room to the chart when there is no title", () => {
+    const tops = (title: string, y: ChartSpec["y"]) => {
+      const { legend, grid } = chartSpecToOption(spec({ title, y }), daily) as { legend: { top: number }; grid: { top: number } };
+      return { legend: legend.top, grid: grid.top };
+    };
+    const one = [actualAndPlan[0]];
+
+    expect(tops("Output", actualAndPlan)).toEqual({ legend: 24, grid: 74 });
+    expect(tops("", actualAndPlan)).toEqual({ legend: 0, grid: 50 });
+    expect(tops("Output", one).grid).toBe(52);
+    expect(tops("", one).grid).toBe(28);
+  });
+
   it("returns null for a kpi or a table, which aren't drawn as charts", () => {
     expect(chartSpecToOption(spec({ type: "kpi", x: null }), daily)).toBeNull();
     expect(chartSpecToOption(spec({ type: "table" }), daily)).toBeNull();

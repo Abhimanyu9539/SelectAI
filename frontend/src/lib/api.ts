@@ -59,8 +59,13 @@ export function ownResultUrl(resultId: string): ResultUrl {
   return (format) => `/results/${resultId}?format=${format}`;
 }
 
-/** The rows behind an answer. The chart and the table share one fetch. */
-export function useResult(resultId: string, resultUrl: ResultUrl = ownResultUrl(resultId)) {
+/** The rows behind an answer. The chart and the table share one fetch. Without a result yet, nothing is fetched. */
+export function useResult(resultId: string | null, resultUrl: ResultUrl = ownResultUrl(resultId ?? "")) {
   const url = resultUrl("json");
-  return useQuery({ queryKey: ["result", url], queryFn: () => apiFetch<QueryResult>(url) });
+  return useQuery({
+    queryKey: ["result", url],
+    queryFn: () => apiFetch<QueryResult>(url),
+    enabled: resultId !== null,
+    staleTime: Infinity, // A result never changes: running the query again makes a new one.
+  });
 }
