@@ -16,14 +16,14 @@ const SURFACE = "#ffffff";
 const X_AXIS = { axisLine: { lineStyle: { color: GRID } }, axisTick: { show: false } };
 const DAY_LABELS = { year: "{yyyy}", month: "{d} {MMM}", day: "{d} {MMM}" };
 
-/** True when a kpi's big number is the result's only value, so a table of it would only repeat it. */
+/** True when a kpi shows every value of the result, its comparison included, so a table would only repeat them. */
 export function kpiShowsWholeResult(spec: ChartSpec | null, result: QueryResult): boolean {
-  return (
-    spec?.type === "kpi" &&
-    result.rows.length === 1 &&
-    result.columns.length === 1 &&
-    result.columns[0].name === spec.y[0]?.column
-  );
+  if (spec?.type !== "kpi" || result.rows.length !== 1) {
+    return false;
+  }
+  const number = spec.y[0]?.column;
+  const names = result.columns.map((c) => c.name);
+  return names.includes(number) && names.every((name) => name === number || name === spec.x);
 }
 
 type Row = ResultValue[];
@@ -99,8 +99,9 @@ export function chartSpecToOption(spec: ChartSpec, result: QueryResult): ECharts
     title: { text: spec.title, left: 0, top: 0, textStyle: { color: TEXT, fontSize: 15, fontWeight: 600 } },
     // confine: kept inside the chart, so on a phone it never makes the page scroll sideways.
     tooltip: { trigger: "axis", confine: true, valueFormatter: (value) => (typeof value === "number" ? value.toLocaleString() : String(value)) },
-    // The legend gets its own row under the title, so the two never collide on a narrow screen.
-    legend: { show: series.length > 1, top: 24, left: 0, textStyle: { color: TEXT } },
+    // The legend gets its own row under the title, so the two never collide on a narrow screen. Just one row: names
+    // that don't fit are behind its arrows, as a second row would run over the unit and the chart.
+    legend: { type: "scroll", show: series.length > 1, top: 24, left: 0, textStyle: { color: TEXT } },
     grid: { left: 8, right: 16, top: series.length > 1 ? 74 : 52, bottom: 8 },
     xAxis: timeAxis
         ? {

@@ -48,6 +48,9 @@ help; put a highlight on the most notable point with a short note, and say in re
 9. If the user cancels a large query, answer briefly that nothing was run, with result_id and chart set to null.
 10. When a verified example matches the question, follow its tables and filters, but still check names with the \
 tools and use today's dates. The examples were written on another day: where one has fixed dates, write '{today}'.
+11. For a single number, use a kpi chart: put the number's column in y[0] and its unit in y_unit. If a comparison \
+helps (against plan, the last period or the total), also return it as a short text column in the same row, such as \
+'97.1% of plan · 1,680 t short', and name that column in x.
 """
 
 

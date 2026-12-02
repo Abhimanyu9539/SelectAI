@@ -169,6 +169,11 @@ describe("chartSpecToOption", () => {
     expect(build(spec({ y: actualAndPlan }), daily).legend.show).toBe(true);
   });
 
+  it("keeps a long legend on one line, as there is room for one above the chart", () => {
+    const { legend } = chartSpecToOption(spec({ y: actualAndPlan }), daily) as { legend: { type?: string } };
+    expect(legend.type).toBe("scroll");
+  });
+
   it("returns null for a kpi or a table, which aren't drawn as charts", () => {
     expect(chartSpecToOption(spec({ type: "kpi", x: null }), daily)).toBeNull();
     expect(chartSpecToOption(spec({ type: "table" }), daily)).toBeNull();
@@ -238,6 +243,16 @@ describe("kpiShowsWholeResult", () => {
       rows: [[35151, "2026-11-20"]],
     };
     expect(kpiShowsWholeResult(kpi, withRange)).toBe(false);
+  });
+
+  it("is true when the row holds only the number and the comparison under it", () => {
+    const withComparison: QueryResult = {
+      ...oneCell,
+      columns: [...oneCell.columns, { name: "vs_last_week", type: "text" }],
+      rows: [[35151, "4% more than last week"]],
+    };
+    expect(kpiShowsWholeResult({ ...kpi, x: "vs_last_week" }, withComparison)).toBe(true);
+    expect(kpiShowsWholeResult({ ...kpi, x: "vs_last_week", y: [] }, withComparison)).toBe(false);
   });
 
   it("is false when there is more than one row", () => {

@@ -8,6 +8,7 @@ import ReactEChartsCore from "echarts-for-react/lib/core";
 import { useMemo, useRef, useState, type RefObject } from "react";
 
 import { ChartActions } from "@/components/ChartActions";
+import { KpiTile } from "@/components/KpiTile";
 import { chartSpecToOption } from "@/lib/chart";
 import type { ChartSpec, QueryResult } from "@/lib/types";
 
@@ -46,7 +47,11 @@ export function ChartView({
 
   if (spec.type === "kpi") {
     const frame = panelRef ? "px-4 pt-1 pb-4" : "w-fit min-w-56 rounded-xl border px-5 py-4";
-    return <Kpi spec={spec} result={result} className={frame} />;
+    return (
+      <div className={frame}>
+        <KpiTile spec={spec} result={result} />
+      </div>
+    );
   }
   if (option === null) {
     return null;
@@ -65,24 +70,5 @@ export function ChartView({
         <ReactEChartsCore ref={chart} echarts={echarts} option={option} notMerge style={{ height: 320 }} />
       </figure>
     </div>
-  );
-}
-
-/** The first row's first y value, large, with its label and unit. */
-function Kpi({ spec, result, className }: { spec: ChartSpec; result: QueryResult; className: string }) {
-  const y = spec.y[0];
-  const index = result.columns.findIndex((c) => c.name === y?.column);
-  const value = result.rows[0]?.[index];
-  if (y === undefined || value === undefined) {
-    return null;
-  }
-  return (
-    <figure className={className}>
-      <figcaption className="text-sm text-muted-foreground">{y.label}</figcaption>
-      <p className="mt-1 text-5xl font-semibold tracking-tight">
-        {typeof value === "number" ? value.toLocaleString() : String(value ?? "—")}
-        {spec.y_unit && <span className="ml-1.5 text-xl font-medium text-muted-foreground">{spec.y_unit}</span>}
-      </p>
-    </figure>
   );
 }
