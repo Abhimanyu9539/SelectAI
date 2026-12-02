@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/ask", label: "Ask" },
+  { href: "/dashboards", label: "Dashboards" },
   { href: "/history", label: "History" },
   { href: "/saved", label: "Saved" },
 ];
@@ -44,7 +45,7 @@ function SignedInBar({ pathname }: { pathname: string }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "rounded-lg px-1.5 py-2 text-sm font-medium whitespace-nowrap outline-none sm:px-4 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-lg px-1 py-2 text-sm font-medium whitespace-nowrap outline-none sm:px-4 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
                 active && "bg-slate-800 text-white",
               )}
             >
@@ -54,13 +55,14 @@ function SignedInBar({ pathname }: { pathname: string }) {
         })}
         {/* About the app and the person, not the data, so apart from the links above. */}
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          {/* On a phone it's in the account menu instead, to leave room for the links. */}
           <Link
             href="/settings"
             aria-label="Settings"
             title="Settings"
             aria-current={inSettings ? "page" : undefined}
             className={cn(
-              "flex size-10 items-center justify-center rounded-lg transition-colors outline-none hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-ring",
+              "hidden size-10 items-center justify-center rounded-lg transition-colors outline-none hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:ring-ring sm:flex",
               inSettings && "bg-slate-800 text-white",
             )}
           >

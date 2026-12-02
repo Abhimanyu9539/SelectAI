@@ -57,6 +57,7 @@ class NewDashboard(BaseModel):
     name: Name
     folder: Folder = ""
     connection_id: str
+    insights_on: bool = True
     schedule: str | None = None
 
 
@@ -85,7 +86,9 @@ class ShareList(BaseModel):
 async def create(body: NewDashboard, request: Request, user: SignedIn, session: Session) -> dict:
     await direct_run_context(request.app.state, user, body.connection_id)  # refuses a database they can't use
     schedule = _schedule_fields(body.schedule, request.app.state.settings.app_timezone)
-    dashboard = await create_dashboard(session, user.id, body.name, body.folder, body.connection_id, **schedule)
+    dashboard = await create_dashboard(
+        session, user.id, body.name, body.folder, body.connection_id, insights_on=body.insights_on, **schedule
+    )
     return redact_for(user.role, await dashboard_view(session, user, dashboard))
 
 

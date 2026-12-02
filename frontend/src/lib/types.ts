@@ -198,6 +198,55 @@ export type SavedQuery = {
   updated_at: string;
 };
 
+/** One of GET /api/dashboards: the user's own, and those shared with them. */
+export type DashboardSummary = {
+  id: string;
+  name: string;
+  /** "" means no folder. */
+  folder: string;
+  connection_id: string;
+  connection_name: string;
+  owner_name: string;
+  is_owner: boolean;
+  report_count: number;
+  last_refreshed_at: string | null;
+  /** 5-field cron. null means it is only refreshed by hand. */
+  schedule: string | null;
+};
+
+/** A dashboard as POST, PATCH and GET /api/dashboards/{id} return it. */
+export type DashboardView = Omit<DashboardSummary, "report_count"> & {
+  can_approve: boolean;
+  next_refresh_at: string | null;
+  insights_on: boolean;
+  reports: ReportView[];
+};
+
+/** One report of a dashboard, with how its latest refresh went. Staff get it without sql. */
+export type ReportView = {
+  id: string;
+  name: string;
+  chart_spec: ChartSpec | null;
+  /** The chart of the saved query behind it, to go back to. */
+  saved_chart_spec: ChartSpec | null;
+  /** In cells of the 12-column grid. */
+  grid: { x: number; y: number; w: number; h: number };
+  refresh_mode: "with_dashboard" | "manual";
+  /** The result it shows. A refresh that didn't end well leaves the previous one. */
+  last_result_id: string | null;
+  last_refreshed_at: string | null;
+  insight: string | null;
+  source_question: string;
+  comment_count: number;
+  sql?: string;
+} & (
+  | { status: "new" | "ok"; status_detail: null }
+  // While it refreshes, status_detail is still the last refresh's.
+  | { status: "refreshing"; status_detail: object | null }
+  | { status: "failed"; status_detail: { reason: string } }
+  | { status: "needs_approval"; status_detail: RunApproval }
+);
+
 /** One answered question of a shared conversation, with what the owner changed on it. */
 export type SharedTurn = {
   turn: number;

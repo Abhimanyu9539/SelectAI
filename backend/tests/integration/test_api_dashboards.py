@@ -394,3 +394,10 @@ async def test_dashboards_need_a_signed_in_user(api, setup):
     )
 
     assert {r.status_code for r in responses} == {401}
+
+
+@pytest.mark.parametrize(("sent", "insights_on"), [({}, True), ({"insights_on": True}, True), ({"insights_on": False}, False)])
+async def test_a_new_dashboard_can_start_without_insights(api, setup, sent, insights_on):
+    http = await signed_in(api)
+    created = await http.post("/dashboards", json={"name": "Review", "connection_id": "plant_db", **sent})
+    assert (created.status_code, created.json()["insights_on"]) == (201, insights_on)

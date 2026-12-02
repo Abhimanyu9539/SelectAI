@@ -55,6 +55,7 @@ async def create_dashboard(
     folder: str,
     connection_id: str,
     *,
+    insights_on: bool = True,
     schedule: str | None = None,
     next_refresh_at: datetime | None = None,
 ) -> Dashboard:
@@ -63,6 +64,7 @@ async def create_dashboard(
         name=name,
         folder=folder,
         connection_id=connection_id,
+        insights_on=insights_on,
         schedule=schedule,
         next_refresh_at=next_refresh_at,
     )

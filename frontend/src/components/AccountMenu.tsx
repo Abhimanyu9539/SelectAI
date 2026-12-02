@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 
 import { Avatar } from "@/components/Avatar";
@@ -58,6 +58,11 @@ export function AccountMenu({ user }: { user: User }) {
         <DropdownMenuItem className="h-9 gap-2.5 px-2" render={<Link href="/settings/account" />}>
           <UserRound aria-hidden />
           My account
+        </DropdownMenuItem>
+        {/* From sm up it's in the top bar. */}
+        <DropdownMenuItem className="h-9 gap-2.5 px-2 sm:hidden" render={<Link href="/settings" />}>
+          <Settings aria-hidden />
+          Settings
         </DropdownMenuItem>
         <DropdownMenuSeparator className="-mx-1.5 my-1.5" />
         <DropdownMenuItem className="h-9 gap-2.5 px-2" onClick={signOut}>
