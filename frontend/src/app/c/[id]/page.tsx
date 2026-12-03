@@ -135,7 +135,6 @@ function Conversation({ id, intent }: { id: string; intent: PinIntent | null }) 
   const title = detail.data?.title ?? view.turns[0]?.answer?.answer.title ?? "New conversation";
   const latest = view.turns.findLast((t) => t.answer);
   const lastTurn = view.turns.at(-1);
-  const pinTo = intent?.kind === "pin" ? intent.dashboardId : null;
   const canSend = view.status === "answered" || view.status === "failed";
   const overrides = detail.data?.overrides ?? {};
   // What Reset in the settings panel goes back to: the chart without the user's own.
@@ -165,16 +164,16 @@ function Conversation({ id, intent }: { id: string; intent: PinIntent | null }) 
           </div>
         </div>
       </div>
-      {pinTo && <PinWhenReady dashboardId={pinTo} conversationId={id} status={view.status} turn={lastTurn} />}
+      {intent && <PinWhenReady intent={intent} conversationId={id} status={view.status} turn={lastTurn} />}
 
       {/* relative: absolutely placed children (like a running step's sr-only label) stay inside this scroll
           area. Otherwise they stretch the window, which then scrolls the headers away.
           --turn is the space a turn has: the window less the top bar, the title, the padding and the follow-up box,
-          and the note about pinning while there is one. */}
+          and the note about the dashboard while there is one. */}
       <div
         className={cn(
           "relative min-h-0 flex-1 overflow-y-auto",
-          pinTo ? "[--turn:calc(100dvh-16rem)]" : "[--turn:calc(100dvh-13.5rem)]",
+          intent ? "[--turn:calc(100dvh-16rem)]" : "[--turn:calc(100dvh-13.5rem)]",
         )}
       >
         <div className="mx-auto grid max-w-6xl gap-8 px-6 pt-5 pb-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pb-0">

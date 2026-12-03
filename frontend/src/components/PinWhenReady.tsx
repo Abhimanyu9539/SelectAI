@@ -9,33 +9,41 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
 import type { TurnView } from "@/lib/events";
-import { readyToPin } from "@/lib/pinFlow";
+import { readyToPin, type PinIntent } from "@/lib/pinFlow";
 import type { ConversationStatus, DashboardView } from "@/lib/types";
-import { useAddReport } from "@/lib/useAddReport";
+import { useAddReport, useReplaceReport } from "@/lib/useAddReport";
 
 /**
- * For a question that was asked on a dashboard: says so, adds the answer there once it is ready, and goes back.
+ * For a question that was asked on a dashboard: says so, adds the answer there or puts it in the report it was asked
+ * for once it is ready, and goes back.
  * It follows the latest turn, so after an answer with nothing to pin, asking again works.
  */
 export function PinWhenReady({
-  dashboardId,
+  intent,
   conversationId,
   status,
   turn,
 }: {
-  dashboardId: string;
+  intent: PinIntent;
   conversationId: string;
   status: ConversationStatus;
   turn: TurnView | undefined;
 }) {
   const router = useRouter();
   const addReport = useAddReport();
+  const replaceReport = useReplaceReport();
+  const { dashboardId } = intent;
   const dashboard = useQuery({
     queryKey: ["dashboard", dashboardId],
     queryFn: () => apiFetch<DashboardView>(`/dashboards/${dashboardId}`),
   });
   const { mutate, error, isSuccess } = useMutation({
-    mutationFn: (turn: number) => addReport(dashboardId, { conversation_id: conversationId, turn }),
+    mutationFn: (turn: number) => {
+      const answer = { conversation_id: conversationId, turn };
+      return intent.kind === "pin"
+        ? addReport(dashboardId, answer)
+        : replaceReport(dashboardId, intent.reportId, answer);
+    },
   });
   const ready = readyToPin({ status, answer: turn?.answer });
   const answered = ready === "pin" ? turn?.turn : undefined;
@@ -55,6 +63,9 @@ export function PinWhenReady({
   });
 
   const name = dashboard.data ? `“${dashboard.data.name}”` : "your dashboard";
+  const replacing = intent.kind === "replace";
+  const report = replacing && dashboard.data?.reports.find((r) => r.id === intent.reportId);
+  const reportName = report ? `the report “${report.name}”` : "the report";
   const linkTo = (text: string) => (
     <Link href={`/dashboards/${dashboardId}`} className="font-medium text-primary underline underline-offset-4">
       {text}
@@ -63,16 +74,25 @@ export function PinWhenReady({
 
   function note() {
     if (isSuccess) {
-      return <p>Select AI added the answer to {linkTo(name)}.</p>;
+      return (
+        <p>
+          Select AI {replacing ? `used the answer for ${reportName} on` : "added the answer to"} {linkTo(name)}.
+        </p>
+      );
     }
     if (ready === "wait") {
-      return <p>Select AI will add this answer to {name} when it&rsquo;s ready. Keep this page open until then.</p>;
+      return (
+        <p>
+          Select AI will {replacing ? `use this answer for ${reportName}` : `add this answer to ${name}`} when it&rsquo;s
+          ready. Keep this page open until then.
+        </p>
+      );
     }
     if (answered === undefined) {
-      return <p>This answer has nothing to pin. Ask again, or {linkTo("go back to the dashboard")}.</p>;
+      return <p>This answer has nothing to {replacing ? "show in the report" : "pin"}. Ask again, or {linkTo("go back to the dashboard")}.</p>;
     }
     if (!error) {
-      return <p>Adding this answer to {name}…</p>;
+      return <p>{replacing ? `Putting this answer in ${reportName}` : `Adding this answer to ${name}`}…</p>;
     }
     return (
       <>

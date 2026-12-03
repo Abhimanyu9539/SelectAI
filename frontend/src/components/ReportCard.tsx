@@ -2,13 +2,14 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type ReactEChartsCore from "echarts-for-react/lib/core";
-import { Clock, LoaderCircle, MessageSquare, RefreshCw } from "lucide-react";
+import { LoaderCircle, MessageSquare, RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { ChartActions } from "@/components/ChartActions";
 import { ChartView } from "@/components/ChartView";
 import { KpiTile } from "@/components/KpiTile";
+import { ReportApprovalCard } from "@/components/ReportApprovalCard";
 import { ReportMenu } from "@/components/ReportMenu";
 import { ResultTable } from "@/components/ResultTable";
 import { Badge } from "@/components/ui/badge";
@@ -177,10 +178,7 @@ export function ReportCard({
       )}
       <div className="relative min-h-0 flex-1">
         {waiting && !refreshing ? (
-          <p className="flex h-full items-center justify-center gap-1.5 text-sm font-medium text-amber-800">
-            <Clock aria-hidden className="size-4" />
-            Waiting for approval
-          </p>
+          <ReportApprovalCard dashboard={dashboard} report={report} compact={isKpi} editing={editing} />
         ) : (
           <div className={cn("h-full overflow-auto", refreshing && "opacity-40")}>{body()}</div>
         )}
