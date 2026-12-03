@@ -11,6 +11,7 @@ import { AddReportBox } from "@/components/AddReportBox";
 import { ChartSettingsPanel } from "@/components/ChartSettingsPanel";
 import { DashboardGrid } from "@/components/DashboardGrid";
 import { DashboardSettingsDialog } from "@/components/DashboardSettingsDialog";
+import { DashboardShareDialog } from "@/components/DashboardShareDialog";
 import { DeleteDialog } from "@/components/DeleteDialog";
 import { ReportCard } from "@/components/ReportCard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -150,7 +151,7 @@ function Dashboard({ dashboard }: { dashboard: DashboardView }) {
               </Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="lg"
@@ -176,6 +177,7 @@ function Dashboard({ dashboard }: { dashboard: DashboardView }) {
                   >
                     Edit layout
                   </Button>
+                  <DashboardShareDialog dashboardId={id} />
                   <Button size="lg" onClick={goToAddReport}>
                     <Plus aria-hidden data-icon="inline-start" />
                     Add report

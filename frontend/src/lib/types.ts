@@ -247,6 +247,23 @@ export type ReportView = {
   | { status: "needs_approval"; status_detail: RunApproval }
 );
 
+/** One of GET /api/dashboards/{id}/shares: someone the dashboard is shared with. */
+export type SharedWith = { user_id: string; name: string; email: string };
+
+/** One of GET /api/users/lookup: someone to share with. */
+export type FoundUser = { id: string; name: string; email: string };
+
+/** One of GET /api/reports/{id}/comments, oldest first. */
+export type ReportComment = {
+  id: string;
+  user_name: string;
+  body: string;
+  created_at: string;
+  mine: boolean;
+  /** Its author can, and the dashboard's owner. */
+  can_delete: boolean;
+};
+
 /** One answered question of a shared conversation, with what the owner changed on it. */
 export type SharedTurn = {
   turn: number;

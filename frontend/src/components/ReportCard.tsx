@@ -2,12 +2,13 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type ReactEChartsCore from "echarts-for-react/lib/core";
-import { LoaderCircle, MessageSquare, RefreshCw } from "lucide-react";
+import { LoaderCircle, RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { ChartActions } from "@/components/ChartActions";
 import { ChartView } from "@/components/ChartView";
+import { CommentsPanel } from "@/components/CommentsPanel";
 import { KpiTile } from "@/components/KpiTile";
 import { ReportApprovalCard } from "@/components/ReportApprovalCard";
 import { ReportMenu } from "@/components/ReportMenu";
@@ -155,13 +156,7 @@ export function ReportCard({
           >
             <RefreshCw aria-hidden />
           </Button>
-          {report.comment_count > 0 && (
-            <span className="flex items-center gap-1 px-1.5 text-sm">
-              <MessageSquare aria-hidden className="size-4" />
-              {report.comment_count}
-              <span className="sr-only">{report.comment_count === 1 ? "comment" : "comments"}</span>
-            </span>
-          )}
+          <CommentsPanel dashboardId={dashboard.id} report={report} />
           {dashboard.is_owner && (
             <ReportMenu
               dashboardId={dashboard.id}
