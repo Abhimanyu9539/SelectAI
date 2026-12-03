@@ -174,7 +174,10 @@ async def narrow(report_id: uuid.UUID, request: Request, user: SignedIn, session
 async def replace_source(
     report_id: uuid.UUID, body: AnswerRef, request: Request, user: SignedIn, session: Session
 ) -> dict:
-    """Show this answer in the report instead. It becomes a new saved query, and the old one stays."""
+    """Show this answer in the report instead. It becomes a new saved query, and the old one stays.
+
+    A name nobody changed follows the new answer: "Scrap, last 30 days" would be wrong over 7 days of data.
+    """
     state = request.app.state
     report, dashboard = await view_report_or_raise(session, user, report_id)
     require_owner(user, dashboard)
@@ -182,10 +185,12 @@ async def replace_source(
     # Claimed like for a refresh: one that is still running would put the old query's result back when it ends.
     if not await claim_for_refresh(session, [report.id], datetime.now(UTC), state.settings.refresh_stale_after_s):
         raise HTTPException(409, REFRESHING)
+    unnamed = report.name == _default_name(await get_saved_query(session, report.saved_query_id))
     saved, result = await _save_answer(session, user, shown)
     report = await update_report(
         session,
         report.id,
+        name=_default_name(saved) if unnamed else report.name,
         saved_query_id=saved.id,
         chart_spec=saved.chart_spec,
         status_detail=None,

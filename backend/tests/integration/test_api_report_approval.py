@@ -256,6 +256,26 @@ async def test_an_ok_report_takes_another_answer_too(api, db, service, dashboard
     assert (await shown(http, dashboard))["status"] == "ok"
 
 
+@pytest.mark.parametrize(
+    ("chart", "name", "kept"),
+    [
+        ({**CHART, "title": "Coils, last 30 days"}, "Coils, last 30 days", False),
+        (None, "How many coils per mill?", False),  # without a chart, a report starts with the question as its name
+        ({**CHART, "title": "Coils, last 30 days"}, "Morning coils", True),
+    ],
+)
+async def test_a_name_nobody_changed_follows_the_new_answer(api, db, service, dashboard, owner, chart, name, kept):
+    report = await make_report(db, service, dashboard, owner, MILLS, chart)
+    report.name = name
+    await db.commit()
+    http, cid = await answered(api, STAFF)
+
+    r = await replace_source(http, report, cid)
+
+    assert (r.status_code, r.json()["name"]) == (200, name if kept else CHART["title"])
+    assert (await shown(http, dashboard))["name"] == r.json()["name"]
+
+
 async def test_only_the_owner_narrows_or_replaces(api, db, dashboard, waiting):
     http, cid = await answered(api, ADMIN)  # on the share list
 
