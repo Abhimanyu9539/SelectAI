@@ -10,7 +10,7 @@ from sqlalchemy import case, delete, func, null, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from selectai.agent.specs import ChartSpec, chart_problems
-from selectai.appdb.models import AgentStep, Conversation, Message, QueryRun
+from selectai.appdb.models import AgentStep, Conversation, Message, QueryRun, Report, SavedQuery
 
 
 class ConversationBusy(Exception):
@@ -302,12 +302,13 @@ class ConversationStore:
         user_id: uuid.UUID,
         q: str | None,
         connection_id: str | None,
-        kind: Literal["charts", "tables"] | None = None,
+        kind: Literal["charts", "tables", "pinned"] | None = None,
         limit: int = 50,
     ) -> list[ConversationRow]:
         """The user's conversations, newest first. q searches the questions and answers.
 
-        kind goes by the latest answer: one without a chart counts as a table, and no answer yet is neither.
+        "charts" and "tables" go by the latest answer: one without a chart counts as a table, and no answer yet is
+        neither. "pinned" is every conversation with an answer that a report shows.
         """
         query = select(Conversation).where(Conversation.user_id == user_id)
         if connection_id is not None:
@@ -319,7 +320,10 @@ class ConversationStore:
                     "to_tsvector('english', search_doc) @@ plainto_tsquery('english', :q)"
                 ).bindparams(q=q)
             )
-        if kind is not None:
+        if kind == "pinned":
+            pinned = select(SavedQuery.source_conversation_id).join(Report, Report.saved_query_id == SavedQuery.id)
+            query = query.where(Conversation.id.in_(pinned))
+        elif kind is not None:
             # An answer without a chart holds a JSON null, which isn't SQL NULL. Its type is, so read that.
             chart_type = func.coalesce(Conversation.answer["chart", "type"].astext, "table")
             query = query.where(

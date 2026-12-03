@@ -91,7 +91,7 @@ async def list_conversations(
     user: SignedIn,
     q: str | None = None,
     connection_id: str | None = None,
-    type: Literal["charts", "tables"] | None = None,
+    type: Literal["charts", "tables", "pinned"] | None = None,
 ) -> list[dict]:
     rows = await request.app.state.store.list_for_user(user.id, q, connection_id, type)
     return [conversation_summary(row) for row in rows]

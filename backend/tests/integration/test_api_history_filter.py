@@ -68,4 +68,4 @@ async def test_an_unknown_type_gives_422(api, setup):
     http = await api()
     await login(http, ADMIN)
 
-    assert (await http.get("/conversations", params={"type": "pinned"})).status_code == 422
+    assert (await http.get("/conversations", params={"type": "bogus"})).status_code == 422

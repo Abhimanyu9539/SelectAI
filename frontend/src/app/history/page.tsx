@@ -44,6 +44,7 @@ const TYPES = [
   { value: ALL, label: "All types" },
   { value: "charts", label: "Charts" },
   { value: "tables", label: "Tables" },
+  { value: "pinned", label: "Pinned" },
 ];
 
 const STATUS: Record<ConversationStatus, { label: string; icon: LucideIcon; tone: string }> = {

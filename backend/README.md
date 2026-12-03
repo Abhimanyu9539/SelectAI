@@ -140,7 +140,7 @@ celery -A selectai.worker.celery_app beat --loglevel=info                 # sche
 ```
 
 - Stop either with Ctrl+C.
-- The purge deletes conversations (with their messages and steps) and query runs older than `RETENTION_DAYS` (default 30). Approvals are kept.
+- The purge deletes conversations (with their messages and steps) and query runs older than `RETENTION_DAYS` (default 30). Approvals are kept, and so is the latest result of each dashboard report.
 - Without a worker, a refreshed report stays "refreshing". After `REFRESH_STALE_AFTER_S` (default 600 seconds) it can be refreshed again, and the refresh that was still waiting is dropped.
 - Every minute, beat has the worker refresh the dashboards whose schedule is due. Schedules are read in `APP_TIMEZONE` (default `UTC`, for example `Asia/Kolkata`); set it in `.env`, then restart the API and the worker.
 - To run the purge once by hand while a worker is running:
