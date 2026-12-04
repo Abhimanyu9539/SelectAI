@@ -44,6 +44,7 @@ NO_VALID_ANSWER = "Select AI couldn't put its answer together. Try asking again.
 SKIPPED = "Skipped: ask one thing at a time. Ask again after this is answered."
 WITHIN_LIMIT = "This query is within the scan limit; call run_sql."
 RUN_APPROVED = "The user approved this exact SQL. Call run_sql with it unchanged."
+ALREADY_RAN = "You already ran this SQL and have its rows. Reply with the final answer now."
 
 # Tools that show a step chip: its kind, and its label while the tool runs. The other tools show none.
 STEPS = {
@@ -94,6 +95,7 @@ class _TurnState:
 
     # result_id -> column names, for the results made in this run
     results: dict[str, list[str]] = field(default_factory=dict)
+    ran: dict[str, str] = field(default_factory=dict)  # SQL -> its result_id, for the same results
     last_sql: str | None = None
     retried_answer: bool = False
     model_calls: int = 0
@@ -261,7 +263,8 @@ class Agent:
         """Run the response's tool calls in order. Returns True when one of them paused the turn.
 
         The first ask_user or request_go_ahead may pause; any later one in the same response is skipped. Every
-        other call still runs. Without a pause, all results go back in one message; with one, they wait in pending.
+        other call still runs, except run_sql with SQL that already gave its rows. Without a pause, all results go
+        back in one message; with one, they wait in pending.
         """
         results: dict[str, dict] = {}  # tool_use_id -> tool_result block
         order: list[str] = []
@@ -289,9 +292,15 @@ class Agent:
                         block.id, outcome.content, outcome.is_error
                     )
                 continue
+            sql = str(block.input.get("sql"))
+            if block.name == "run_sql" and sql in state.ran:
+                repeat = {"result_id": state.ran[sql], "message": ALREADY_RAN}
+                results[block.id] = _tool_result(block.id, json.dumps(repeat), False)
+                continue
             await self._wrote_sql(block, events, state)
             output = await self._run_tool(block, tctx, events)
             if output.result is not None:
+                state.ran[sql] = output.result.result_id
                 state.results[output.result.result_id] = [
                     c.name for c in output.result.columns
                 ]
