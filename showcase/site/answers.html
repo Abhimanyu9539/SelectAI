@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Answers and charts: Select AI</title>
+  <meta name="description" content="How a result becomes a short text, a table and a chart, and what changes when a person edits it.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Answers and charts: Select AI">
+  <meta property="og:description" content="How a result becomes a short text, a table and a chart, and what changes when a person edits it.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html" aria-current="page">Answers and charts</a>
+              <ol class="notes__entries">
+                <li><a href="#answers-form">The model picks, the code draws</a></li>
+                <li><a href="#answers-highlight">A highlight is a rule</a></li>
+                <li><a href="#answers-values">Values made safe</a></li>
+                <li><a href="#answers-change">Three ways to change a chart</a></li>
+                <li><a href="#answers-edit">When an admin edits the SQL</a></li>
+                <li><a href="#answers-colours">Colours and gaps</a></li>
+              </ol>
+            </li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Answers and charts</h1>
+        <p class="section__lede">A model that draws charts by writing code can draw anything, including nonsense. This one only fills in a form. The page does the drawing.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 166" role="img" aria-labelledby="answers-t">
+            <title id="answers-t">The model fills in the chart type, the columns, the title and a highlight rule. The page draws the chart from the stored rows</title>
+            <defs><marker id="answers-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-blue" x="0" y="0" width="300" height="164" rx="9"/>
+            <text class="g-t g-t--blue" x="150.0" y="53" text-anchor="middle">The model fills in</text>
+            <text class="g-s g-s--blue" x="150.0" y="71" text-anchor="middle">the kind of chart</text>
+            <text class="g-s g-s--blue" x="150.0" y="88" text-anchor="middle">which columns to draw</text>
+            <text class="g-s g-s--blue" x="150.0" y="105" text-anchor="middle">a title and a unit</text>
+            <text class="g-s g-s--blue" x="150.0" y="122" text-anchor="middle">what to point out, as a rule</text>
+            <rect class="g-navy" x="460" y="0" width="300" height="164" rx="9"/>
+            <text class="g-t g-t--navy" x="610.0" y="53" text-anchor="middle">The page draws</text>
+            <text class="g-s g-s--navy" x="610.0" y="71" text-anchor="middle">from the stored rows</text>
+            <text class="g-s g-s--navy" x="610.0" y="88" text-anchor="middle">in fixed colours</text>
+            <text class="g-s g-s--navy" x="610.0" y="105" text-anchor="middle">finds the point itself</text>
+            <text class="g-s g-s--navy" x="610.0" y="122" text-anchor="middle">leaves gaps for missing values</text>
+            <path class="g-line" d="M300 82 H458" marker-end="url(#answers-tip)"/>
+            <text class="g-s" x="380" y="72" text-anchor="middle">and the result’s id</text>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="answers-form">
+        <h2>The model picks, the code draws</h2>
+        <p>For a chart, the model names a type (line, bar, area, table or a single number), the columns to use, a title, a unit and the reason for its choice. It never writes chart code, and it never sends the values to draw.</p>
+        <p>The app checks that the columns exist in the result, and the page turns the form into a chart. Every chart looks the same way, and a form that names a missing column is sent back.</p>
+      </article>
+      <article class="entry" id="answers-highlight">
+        <h2>A highlight is a rule</h2>
+        <p>The model can point something out, such as “Mill 3 produced only 489 t on 21 Dec”. It doesn’t give the position. It gives a rule: the lowest point, the highest or the last one, in a named column. The page finds the point in the rows and puts the note there.</p>
+        <p>When an answer is saved, the highlight is dropped. Next week the lowest point may be another one, and the note would be about the wrong day.</p>
+      </article>
+      <article class="entry" id="answers-values">
+        <h2>Values made safe</h2>
+        <p>A database returns more kinds of values than a web page can show. Exact decimals become plain numbers. Dates become text in one format. “Not a number” and infinity become empty. Binary data becomes a short code.</p>
+        <p>Two columns can also have the same name, or none, when a query joins tables without naming its results. They get a number added, so a chart can always say which one it means.</p>
+      </article>
+      <article class="entry" id="answers-change">
+        <h2>Three ways to change a chart</h2>
+        <p>By hand, in a settings panel: another type, other columns, a new title. In words, such as “make it a bar chart”. Or back to the chart the model first chose.</p>
+        <p>Only the words call the model. It gives a new form for the same result, without running the query again. A change by hand to an answer’s chart is checked the same way as the model’s own choice, so it can’t name a column the result doesn’t have.</p>
+      </article>
+      <article class="entry" id="answers-edit">
+        <h2>When an admin edits the SQL</h2>
+        <p>An admin can change the SQL behind an answer and run it. It goes through every check. The new result takes the place of the table and the chart, but the text above them was written about the old one.</p>
+        <p>So the page says so: “The answer text was written for Select AI’s SQL; the table and chart show your edited SQL.” One click goes back. A chart that no longer fits the new columns isn’t used.</p>
+      </article>
+      <article class="entry" id="answers-colours">
+        <h2>Colours and gaps</h2>
+        <p>Series take their colours from a fixed list of eight, always in the same order, checked for readers who are colour-blind. A plan or a target can be drawn as a dashed line, so it doesn’t look like something that happened.</p>
+        <p>An empty value is a gap in the line and not a zero, because “not known” isn’t the same as “nothing produced”. A day without any row isn’t marked.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="access.html">Previous: Access and roles</a>
+        <a href="learning.html">Next: Learning from use</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

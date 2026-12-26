@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Issues and fixes: Select AI</title>
+  <meta name="description" content="Problems hit while building Select AI: what went wrong, why, what was done, and what is still open.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Issues and fixes: Select AI">
+  <meta property="og:description" content="Problems hit while building Select AI: what went wrong, why, what was done, and what is still open.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html">Engineering notes</a></li>
+        <li><a href="issues.html" aria-current="page">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Issues">
+          <ol class="notes__areas">
+            <li><span class="notes__group">Fixed or contained</span>
+              <ol class="notes__entries">
+                <li><a href="#issue-repeats">It ran finished queries again</a></li>
+                <li><a href="#issue-staff-sql">SQL reached staff inside a sentence</a></li>
+                <li><a href="#issue-restart">A restart undid an admin’s rule</a></li>
+                <li><a href="#issue-today">“The last 14 days” stood still</a></li>
+                <li><a href="#issue-words">The right question, in the wrong words</a></li>
+                <li><a href="#issue-proof">A check that passed and proved nothing</a></li>
+                <li><a href="#issue-connection">The first query after a database restart failed</a></li>
+              </ol>
+            </li>
+            <li><span class="notes__group">Still open</span>
+              <ol class="notes__entries">
+                <li><a href="#issue-approvals">Old approvals make a test fail</a></li>
+                <li><a href="#issue-credit">“Isn’t responding” meant “out of credit”</a></li>
+              </ol>
+            </li>
+            <li><a href="engineering.html">Engineering notes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Issues and fixes</h1>
+        <p class="section__lede">Problems I ran into while building Select AI. Some showed up as errors. Others looked like success until someone looked closely. Two of these are still open.</p>
+      </header>
+      <article class="entry issue" id="issue-repeats">
+        <h2>It ran finished queries again</h2>
+        <p class="issue__state">Contained</p><figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 120" role="img" aria-labelledby="repeats-t">
+            <title id="repeats-t">Before, one question took 16 model calls: one looked up tables, six ran a query, eight repeated a query and one was the answer. Now a question took 5: one looked up tables, two ran a query, one was a repeat and one was the answer</title>
+            <defs><marker id="repeats-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <text class="g-t" x="0" y="22" text-anchor="start">Before</text>
+            <rect class="g-box" x="90" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="131" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="172" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="213" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="254" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="295" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="336" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="377" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="418" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="459" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="500" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="541" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="582" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="623" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="664" y="0" width="33" height="33" rx="5"/>
+            <rect class="g-navy" x="705" y="0" width="33" height="33" rx="5"/>
+            <text class="g-t" x="0" y="70" text-anchor="start">Now</text>
+            <rect class="g-box" x="90" y="48" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="131" y="48" width="33" height="33" rx="5"/>
+            <rect class="g-blue" x="172" y="48" width="33" height="33" rx="5"/>
+            <rect class="g-again" x="213" y="48" width="33" height="33" rx="5"/>
+            <rect class="g-navy" x="254" y="48" width="33" height="33" rx="5"/>
+            <rect class="g-box" x="90" y="100" width="14" height="14" rx="3"/>
+            <text class="g-s" x="111" y="112" text-anchor="start">looks up tables</text>
+            <rect class="g-blue" x="242" y="100" width="14" height="14" rx="3"/>
+            <text class="g-s" x="263" y="112" text-anchor="start">runs a query</text>
+            <rect class="g-again" x="373" y="100" width="14" height="14" rx="3"/>
+            <text class="g-s" x="394" y="112" text-anchor="start">asks again</text>
+            <rect class="g-navy" x="490" y="100" width="14" height="14" rx="3"/>
+            <text class="g-s" x="511" y="112" text-anchor="start">answers</text>
+            </svg>
+          </div>
+        </figure>
+        <dl>
+          <div><dt>Problem</dt><dd>One question never got its answer. The model had the rows, and kept asking for them until it reached the limit of 25 calls and the turn failed.</dd></div>
+          <div><dt>Cause</dt><dd>After a query, the model often makes one more call for no reason. It runs the same query, or one that does nothing. It almost never gives a reason. Usually it then answers. Sometimes it doesn’t stop.</dd></div>
+          <div><dt>Fix</dt><dd>First I told it to answer once it has the rows, and refused to run the same SQL twice. That question went from 25 calls to 4, and I called it fixed. Then another one took 16: the model kept asking anyway, or changed the SQL a little. So now the loop decides. When the model sends the same SQL again, or a query that does nothing, its next reply gets no tools.</dd></div>
+          <div><dt>Result</dt><dd>It still asks once, in 7 of the 9 questions I checked since, and those nine took 3 to 6 calls each. A model that changed its SQL every time would still get through, up to the limit of 25.</dd></div>
+          <div><dt>Lesson</dt><dd>Telling a model to stop is a request. Taking away the tools is a rule.</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-staff-sql">
+        <h2>SQL reached staff inside a sentence</h2>
+        <p class="issue__state">Fixed</p>
+        <dl>
+          <div><dt>Problem</dt><dd>Staff should never see SQL. The app removed it from every response, but if the model wrote a query into its answer, the text went through as it was. An admin’s answer with a query in it, shared by link, showed it too.</dd></div>
+          <div><dt>Cause</dt><dd>The removal looked for the fields that hold SQL. A sentence isn’t such a field. It came to light when the claim “staff never receive SQL” was checked for this site.</dd></div>
+          <div><dt>Fix</dt><dd>Everything the model writes is now searched for a query before staff see it, and replaced if it has one. The live text stops where SQL starts. And the model is told that this person may not see SQL.</dd></div>
+          <div><dt>Result</dt><dd>Asked directly for its SQL as a staff user, the real model declined and explained the query in plain words. A loose fragment of SQL could still slip through.</dd></div>
+          <div><dt>Lesson</dt><dd>A rule about data has to look at the data, and not only at the names of the fields.</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-restart">
+        <h2>A restart undid an admin’s rule</h2>
+        <p class="issue__state">Fixed</p>
+        <dl>
+          <div><dt>Problem</dt><dd>An admin hid a table from staff. After the next restart, staff could see it again. Nothing reported an error.</dd></div>
+          <div><dt>Cause</dt><dd>Each time the app started, it set up its databases and wrote the standard access rules. On the first start that was needed. On every later one it replaced what the admin had set.</dd></div>
+          <div><dt>Fix</dt><dd>The setup now adds rules that are missing and leaves the others alone.</dd></div>
+          <div><dt>Result</dt><dd>The rule is the same after a restart, and there is a test for it.</dd></div>
+          <div><dt>Lesson</dt><dd>Whatever runs at every start must be safe to run on a system that people already use.</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-today">
+        <h2>“The last 14 days” stood still</h2>
+        <p class="issue__state">Fixed</p>
+        <dl>
+          <div><dt>Problem</dt><dd>A report over the last 14 days kept showing the same 14 days, however often it was refreshed.</dd></div>
+          <div><dt>Cause</dt><dd>The model wrote the dates into the SQL. On the day of the question that was right. A refresh runs the same SQL, so it asked for the same dates.</dd></div>
+          <div><dt>Fix</dt><dd>The model now writes <code>{today}</code>, and the app fills in the date on every run. The approval is taken before the date goes in, so it still holds the next day.</dd></div>
+          <div><dt>Result</dt><dd>Saved queries and reports move forward by themselves. Those saved before the fix keep their old dates until someone asks again.</dd></div>
+          <div><dt>Lesson</dt><dd>A query that is saved is a different thing from a query that is run once.</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-words">
+        <h2>The right question, in the wrong words</h2>
+        <p class="issue__state">Fixed</p>
+        <dl>
+          <div><dt>Problem</dt><dd>In the first eval run, 2 of 12 questions failed, both about unclear terms. The agent had stopped and asked, as it should.</dd></div>
+          <div><dt>Cause</dt><dd>It offered the two meanings in its own words. The test replied with the name from the glossary, and that wasn’t one of the options.</dd></div>
+          <div><dt>Fix</dt><dd>One sentence in the rules: when an option is a meaning from the glossary, use its name word for word.</dd></div>
+          <div><dt>Result</dt><dd>Both passed on the next run.</dd></div>
+          <div><dt>Lesson</dt><dd>It would have confused people too, who would see a different name for the same thing each time. A test that is strict about a detail sometimes finds a real one.</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-proof">
+        <h2>A check that passed and proved nothing</h2>
+        <p class="issue__state">Fixed</p>
+        <dl>
+          <div><dt>Problem</dt><dd>Before building, I tested whether the model’s thinking can be stored and sent back unchanged. The check passed.</dd></div>
+          <div><dt>Cause</dt><dd>Its question was too easy. The model answered without thinking, so there was nothing to send back, and nothing could fail.</dd></div>
+          <div><dt>Fix</dt><dd>The check got its own question, one that needs reasoning. It passes only if thinking really comes back and is accepted. Without any, it says that it can’t tell.</dd></div>
+          <div><dt>Result</dt><dd>It then passed for a reason, on both models I tried.</dd></div>
+          <div><dt>Lesson</dt><dd>Before trusting a check, make sure that it can fail.</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-connection">
+        <h2>The first query after a database restart failed</h2>
+        <p class="issue__state">Fixed</p>
+        <dl>
+          <div><dt>Problem</dt><dd>When a plant database was restarted or rebuilt, the next query failed with “terminating connection”.</dd></div>
+          <div><dt>Cause</dt><dd>The app keeps connections open to save time. After a restart those are dead, and it only finds out when it uses one.</dd></div>
+          <div><dt>Fix</dt><dd>It now tests a connection before using it and replaces a dead one.</dd></div>
+          <div><dt>Result</dt><dd>The first query after a restart works. The test for it cuts every connection first.</dd></div>
+          <div><dt>Lesson</dt><dd>Anything kept open for speed needs an answer to “what if it died in the meantime?”</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-approvals">
+        <h2>Old approvals make a test fail</h2>
+        <p class="issue__state issue__state--open">Still open</p>
+        <dl>
+          <div><dt>Problem</dt><dd>An eval case that expects the agent to stop passed four times and then failed.</dd></div>
+          <div><dt>Cause</dt><dd>The test says yes to the go-ahead, and approvals don’t expire. When the model writes the same SQL again, the query is already approved and runs without asking.</dd></div>
+          <div><dt>Where it stands</dt><dd>The app does the right thing, and the test has to clean up first. Until then, these cases fail for the wrong reason.</dd></div>
+          <div><dt>Lesson</dt><dd>A test that changes something the next run depends on works only until it doesn’t.</dd></div>
+        </dl>
+      </article>
+      <article class="entry issue" id="issue-credit">
+        <h2>“Isn’t responding” meant “out of credit”</h2>
+        <p class="issue__state issue__state--open">Still open</p>
+        <dl>
+          <div><dt>Problem</dt><dd>The app said “The AI service isn’t responding right now. Try again in a minute.” Trying again didn’t help.</dd></div>
+          <div><dt>Cause</dt><dd>The account for the model was almost out of credit, and the service refused the calls. The app shows the same message for every error from the model.</dd></div>
+          <div><dt>Where it stands</dt><dd>The trace had the real reason all along. The message still needs one of its own.</dd></div>
+          <div><dt>Lesson</dt><dd>“Try again” is advice. It should only be given when trying again can work.</dd></div>
+        </dl>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="operations.html">Previous: Operations</a>
+        <a href="index.html">Back to the project page</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

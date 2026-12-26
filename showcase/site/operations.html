@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operations: Select AI</title>
+  <meta name="description" content="What runs where, how long things are kept, what a question costs, and what is still missing.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Operations: Select AI">
+  <meta property="og:description" content="What runs where, how long things are kept, what a question costs, and what is still missing.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html" aria-current="page">Operations</a>
+              <ol class="notes__entries">
+                <li><a href="#operations-parts">Nine containers</a></li>
+                <li><a href="#operations-traces">Traces without SQL</a></li>
+                <li><a href="#operations-results">Results in two places</a></li>
+                <li><a href="#operations-purge">The nightly clean-up</a></li>
+                <li><a href="#operations-restart">After a restart</a></li>
+                <li><a href="#operations-cost">What a question costs</a></li>
+                <li><a href="#operations-tests">Tests with a stand-in model</a></li>
+                <li><a href="#operations-missing">What is missing</a></li>
+              </ol>
+            </li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Operations</h1>
+        <p class="section__lede">The parts nobody sees in a demo: what happens at night, after a restart, and when something fails.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 174" role="img" aria-labelledby="operations-t">
+            <title id="operations-t">How long things are kept: a result 4 hours in Redis and 30 days in the audit record, a report's latest result as long as the report, and approvals always</title>
+            <defs><marker id="operations-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <text class="g-t" x="0" y="21" text-anchor="start">A result in the cache</text>
+            <rect class="g-blue" x="200" y="3" width="26" height="28" rx="4"/>
+            <text class="g-s" x="236" y="22" text-anchor="start">4 hours</text>
+            <text class="g-t" x="0" y="65" text-anchor="start">A result in its record</text>
+            <rect class="g-blue" x="200" y="47" width="250" height="28" rx="4"/>
+            <text class="g-s" x="212" y="66" text-anchor="start">30 days</text>
+            <text class="g-t" x="0" y="109" text-anchor="start">The result a report shows</text>
+            <rect class="g-blue" x="200" y="91" width="420" height="28" rx="4"/>
+            <text class="g-s" x="212" y="110" text-anchor="start">as long as the report</text>
+            <text class="g-t" x="0" y="153" text-anchor="start">An approval</text>
+            <rect class="g-blue" x="200" y="135" width="548" height="28" rx="4"/>
+            <text class="g-s" x="212" y="154" text-anchor="start">kept</text>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="operations-parts">
+        <h2>Nine containers</h2>
+        <p>Four are the app’s own: the web page, the API, a worker and a clock. The worker runs approved large queries and refreshes. The clock looks for dashboards that are due every minute, and starts the clean-up at night.</p>
+        <p>Five are services: one PostgreSQL for the plant’s databases, a second for the app’s own data, Redis, a page to look inside Redis, and Jaeger for traces. One command starts them all.</p>
+      </article>
+      <article class="entry" id="operations-traces">
+        <h2>Traces without SQL</h2>
+        <p>Each turn leaves a trace: every model call, tool and query, with its time. It was a trace that showed why a question took so long, when the answer itself looked fine.</p>
+        <p>The traces hold no SQL and no results. When something fails, only the kind of error is recorded, because the message could quote the query. Whoever may look at traces isn’t always someone who may see the data.</p>
+      </article>
+      <article class="entry" id="operations-results">
+        <h2>Results in two places</h2>
+        <p>A result stays in Redis for four hours, so scrolling through a table or changing a chart is quick. It is also in the record of its query for 30 days. If the cache has let go of it, it is read from there and put back.</p>
+        <p>After that it is gone. A conversation that is still in use then shows its old answers without their rows.</p>
+      </article>
+      <article class="entry" id="operations-purge">
+        <h2>The nightly clean-up</h2>
+        <p>Every night, conversations that weren’t used for 30 days are deleted, and so are the records of queries older than that.</p>
+        <p>Two things stay. Approvals do, because they say who allowed what. And the record behind each report’s latest result does, or a report that is refreshed by hand would be empty after a month.</p>
+      </article>
+      <article class="entry" id="operations-restart">
+        <h2>After a restart</h2>
+        <p>A turn that is running when the app stops can’t be continued. At the next start it is marked as failed, with a message that says so. A page that was watching notices that its stream ended early, asks what happened, and shows it.</p>
+        <p>A turn that was waiting for a person isn’t affected. It was already saved, and nothing was running.</p>
+      </article>
+      <article class="entry" id="operations-cost">
+        <h2>What a question costs</h2>
+        <p>In the eval sample a question cost 2.2 to 3.4 cents on average, with Claude Sonnet 5.5. Most of that is writing the prompt to the cache the first time. Reading it back on the next call costs a small part of that.</p>
+      </article>
+      <article class="entry" id="operations-tests">
+        <h2>Tests with a stand-in model</h2>
+        <p>About 930 backend tests and 235 frontend tests run without calling a model. A stand-in plays a script: it asks for this tool, then gives that answer. Even failures can be scripted, such as a dropped connection or a broken reply.</p>
+        <p>The real model is tested only on request, because it costs money and never answers the same way twice.</p>
+      </article>
+      <article class="entry" id="operations-missing">
+        <h2>What is missing</h2>
+        <p>There are traces, but no alerts: if refreshes started failing at night, someone would have to look. The API runs as one process, because it holds the live connections in memory. A second one wouldn’t know about them.</p>
+        <p>And when the credit for the model runs out, the app says that the service <a href="issues.html#issue-credit">isn’t responding</a>, which sends people looking in the wrong place.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="evals.html">Previous: Evals</a>
+        <a href="issues.html">Next: Issues and fixes</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

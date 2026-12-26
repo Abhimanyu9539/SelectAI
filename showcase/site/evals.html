@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evals: Select AI</title>
+  <meta name="description" content="How answers are graded by their rows, what the sample shows, and what it can’t show.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Evals: Select AI">
+  <meta property="og:description" content="How answers are graded by their rows, what the sample shows, and what it can’t show.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html" aria-current="page">Evals</a>
+              <ol class="notes__entries">
+                <li><a href="#evals-rows">Rows, not wording</a></li>
+                <li><a href="#evals-pairs">Pairs that belong together</a></li>
+                <li><a href="#evals-kinds">Three ways to grade</a></li>
+                <li><a href="#evals-setup">A fixed day and a low limit</a></li>
+                <li><a href="#evals-sample">What the sample says</a></li>
+                <li><a href="#evals-found">What it found</a></li>
+              </ol>
+            </li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Evals</h1>
+        <p class="section__lede">Two people can word the same answer in ten ways. The rows behind it are either right or they aren’t. So the evals grade the rows.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 160" role="img" aria-labelledby="evals-t">
+            <title id="evals-t">One question goes to the agent and to a reference query. The two sets of rows are compared, and the case passes or fails</title>
+            <defs><marker id="evals-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-box" x="0" y="49" width="140" height="60" rx="9"/>
+            <text class="g-t g-t--box" x="70.0" y="84" text-anchor="middle">A question</text>
+            <rect class="g-blue" x="210" y="0" width="190" height="60" rx="9"/>
+            <text class="g-t g-t--blue" x="305.0" y="26.5" text-anchor="middle">The agent</text>
+            <text class="g-s g-s--blue" x="305.0" y="44.5" text-anchor="middle">asks, checks, runs</text>
+            <rect class="g-box" x="210" y="98" width="190" height="60" rx="9"/>
+            <text class="g-t g-t--box" x="305.0" y="124.5" text-anchor="middle">A reference query</text>
+            <text class="g-s g-s--box" x="305.0" y="142.5" text-anchor="middle">written by hand</text>
+            <rect class="g-navy" x="470" y="49" width="150" height="60" rx="9"/>
+            <text class="g-t g-t--navy" x="545.0" y="75.5" text-anchor="middle">The rows</text>
+            <text class="g-s g-s--navy" x="545.0" y="93.5" text-anchor="middle">compared</text>
+            <rect class="g-box" x="676" y="49" width="84" height="60" rx="9"/>
+            <text class="g-t g-t--box" x="718.0" y="75.5" text-anchor="middle">Pass</text>
+            <text class="g-s g-s--box" x="718.0" y="93.5" text-anchor="middle">or fail</text>
+            <path class="g-line" d="M140 72 C178 72 172 30 208 30" marker-end="url(#evals-tip)"/>
+            <path class="g-line" d="M140 86 C178 86 172 128 208 128" marker-end="url(#evals-tip)"/>
+            <path class="g-line" d="M400 30 C440 30 432 70 468 70" marker-end="url(#evals-tip)"/>
+            <path class="g-line" d="M400 128 C440 128 432 88 468 88" marker-end="url(#evals-tip)"/>
+            <path class="g-line" d="M620 79 H674" marker-end="url(#evals-tip)"/>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="evals-rows">
+        <h2>Rows, not wording</h2>
+        <p>Almost every question comes with a reference query. The agent answers in the normal way, and its result is compared with the reference’s. Column names don’t count, and neither does their order. Numbers are compared to two decimals, and text without capitals.</p>
+        <p>No model is asked whether an answer is good. That keeps the grading free and repeatable. It also means that nothing checks the sentences: an answer with the right rows and a clumsy text passes.</p>
+      </article>
+      <article class="entry" id="evals-pairs">
+        <h2>Pairs that belong together</h2>
+        <p>Comparing column by column isn’t enough. Take two mills and two totals. If the agent swapped the totals, each column would still hold the right values, and only the pairs would be wrong.</p>
+        <p>So after the columns are matched, the rows are compared as rows. The number of rows has to be the same, and a result that was cut off at the limit fails, because nobody can say what was in the rest.</p>
+      </article>
+      <article class="entry" id="evals-kinds">
+        <h2>Three ways to grade</h2>
+        <p>Most cases compare rows. Some ask about something that isn’t in the data, and pass when nothing comes back, or only zeros. Some ask for a change to a chart, and pass on the kind of chart for the same result. Twenty-five also have to stop and ask first, or they fail.</p>
+        <p>The questions cover sums, trends, rankings, comparisons, joins, filters, unclear terms and queries that are too large.</p>
+      </article>
+      <article class="entry" id="evals-setup">
+        <h2>A fixed day and a low limit</h2>
+        <p>“Last week” has to mean the same week in every run, so each run takes the day after the data ends as today. The scan limit is set to 100,000 rows, far below the normal five million. Without that, no question would be large enough to test the go-ahead.</p>
+        <p>A case that expects a pause also has the reply to give, so the run can go on to the answer.</p>
+      </article>
+      <article class="entry" id="evals-sample">
+        <h2>What the sample says</h2>
+        <p>The bar is 80% for each database, and the run fails below it. So far only a sample of 35 questions has been run, to save cost.</p><table class="table table--numbers">
+          <thead><tr><td></td><th scope="col">PLANT_DB</th><th scope="col">QUALITY_DB</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Questions written</th><td>108</td><td>105</td></tr>
+            <tr><th scope="row">Run in the sample</th><td>18</td><td>17</td></tr>
+            <tr><th scope="row">Passed</th><td>16 (17 after a fix)</td><td>17</td></tr>
+          </tbody>
+        </table><p>An agent that is right 80% of the time would still get 17 or more of 18 about one time in ten. So this is good news, not proof. Twelve of the 35 ran twice because the connection to the model service dropped, and only five ran again after the fix. In a later run one of those five failed <a href="issues.html#issue-approvals">because of the test itself</a>.</p>
+      </article>
+      <article class="entry" id="evals-found">
+        <h2>What it found</h2>
+        <p>The first run ever, twelve questions, failed on both unclear terms. The agent asked the right question, in its own words. A later run caught a question that never ended, because the model kept running a query it had already run.</p>
+        <p>Both are on the issues page: <a href="issues.html#issue-words">the right question in the wrong words</a> and <a href="issues.html#issue-repeats">finished queries run again</a>.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="dashboards.html">Previous: Dashboards</a>
+        <a href="operations.html">Next: Operations</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

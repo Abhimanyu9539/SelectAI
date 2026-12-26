@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The agent loop: Select AI</title>
+  <meta name="description" content="One loop, written by hand: how a turn runs, when it stops, and how its text reaches the page.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="The agent loop: Select AI">
+  <meta property="og:description" content="One loop, written by hand: how a turn runs, when it stops, and how its text reaches the page.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html" aria-current="page">The agent loop</a>
+              <ol class="notes__entries">
+                <li><a href="#agent-turn">One turn, step by step</a></li>
+                <li><a href="#agent-history">A history that only grows</a></li>
+                <li><a href="#agent-prompt">What goes where in the prompt</a></li>
+                <li><a href="#agent-stop">Knowing when to stop</a></li>
+                <li><a href="#agent-retry">One more try for a broken answer</a></li>
+                <li><a href="#agent-stream">Text while it is being written</a></li>
+                <li><a href="#agent-events">A page that can come back</a></li>
+              </ol>
+            </li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>The agent loop</h1>
+        <p class="section__lede">An agent is a loop: call the model, do what it asked for, tell it what happened, and call it again. This one is about 550 lines, without a framework.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 214" role="img" aria-labelledby="agent-t">
+            <title id="agent-t">One turn: the model is called, its tool calls run and their results go back, until it asks a person or gives its answer</title>
+            <defs><marker id="agent-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-box" x="0" y="76" width="150" height="60" rx="9"/>
+            <text class="g-t g-t--box" x="75.0" y="102.5" text-anchor="middle">A question</text>
+            <text class="g-s g-s--box" x="75.0" y="120.5" text-anchor="middle">with date and limit</text>
+            <rect class="g-navy" x="214" y="76" width="150" height="60" rx="9"/>
+            <text class="g-t g-t--navy" x="289.0" y="102.5" text-anchor="middle">The model</text>
+            <text class="g-s g-s--navy" x="289.0" y="120.5" text-anchor="middle">reads the history</text>
+            <rect class="g-blue" x="474" y="0" width="286" height="56" rx="9"/>
+            <text class="g-t g-t--blue" x="617.0" y="24.5" text-anchor="middle">It calls tools</text>
+            <text class="g-s g-s--blue" x="617.0" y="42.5" text-anchor="middle">they run, and their results are stored</text>
+            <rect class="g-amber" x="474" y="78" width="286" height="56" rx="9"/>
+            <text class="g-t g-t--amber" x="617.0" y="102.5" text-anchor="middle">It asks a person</text>
+            <text class="g-s g-s--amber" x="617.0" y="120.5" text-anchor="middle">the turn is saved and stops</text>
+            <rect class="g-blue" x="474" y="156" width="286" height="56" rx="9"/>
+            <text class="g-t g-t--blue" x="617.0" y="180.5" text-anchor="middle">It answers</text>
+            <text class="g-s g-s--blue" x="617.0" y="198.5" text-anchor="middle">checked, then shown</text>
+            <path class="g-line" d="M150 106 H212" marker-end="url(#agent-tip)"/>
+            <path class="g-line" d="M364 94 C420 94 418 38 472 38" marker-end="url(#agent-tip)"/>
+            <path class="g-line" d="M364 106 H472" marker-end="url(#agent-tip)"/>
+            <path class="g-line" d="M364 118 C420 118 418 184 472 184" marker-end="url(#agent-tip)"/>
+            <path class="g-line" d="M474 16 H289 V74" marker-end="url(#agent-tip)"/>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="agent-turn">
+        <h2>One turn, step by step</h2>
+        <p>The question goes in with today’s date and this person’s scan limit. The model replies with tool calls or with an answer. Its reply is stored, the tools run one after the other, their results are stored, and the model is called again.</p>
+        <p>A turn ends in one of three ways: an answer, a question for a person, or a failure with a plain message. Whatever goes wrong inside, the loop catches it and marks the turn as failed. If the app itself stops, the next start does that.</p>
+      </article>
+      <article class="entry" id="agent-history">
+        <h2>A history that only grows</h2>
+        <p>Each reply is stored before any of its tools run, and it is sent back exactly as it came. That includes the model’s thinking, which carries a signature that the API checks.</p>
+        <p>Nothing is edited or shortened later. It keeps the history honest: the messages an admin sees in a review are the ones the model saw. It also keeps the cache valid, because each request starts with everything the last one had.</p>
+      </article>
+      <article class="entry" id="agent-prompt">
+        <h2>What goes where in the prompt</h2>
+        <p>The rules, the table list, the business terms and the verified examples don’t change between questions, so they come first and are read from the cache. Anything that changes goes in the question: the date, the limit, and a line for staff saying that they may not see SQL.</p>
+        <p>The limit and the line for staff differ from person to person. If they were in the rules, two people asking at the same time couldn’t share the cached part. The cache lasts only minutes, so it helps most within a question, and between questions asked close together.</p>
+      </article>
+      <article class="entry" id="agent-stop">
+        <h2>Knowing when to stop</h2>
+        <p>After 25 calls without an answer or a question for a person, the turn fails with the advice to ask something more specific. That is the outer fence, and for a while it was needed: the model kept asking for rows it already had.</p>
+        <p>Now the loop steps in earlier. When the model sends a query again that it already has the rows for, its next reply gets no tools, so it can only answer. The whole story is on <a href="issues.html#issue-repeats">Issues and fixes</a>.</p>
+      </article>
+      <article class="entry" id="agent-retry">
+        <h2>One more try for a broken answer</h2>
+        <p>Sometimes an answer doesn’t fit: a chart names a column that isn’t in the result, or there are two follow-up questions instead of three. The model gets the reason and one more try.</p>
+        <p>If the second one is wrong too, the turn fails. A loop that retries without end only hides a problem, and spends money doing it.</p>
+      </article>
+      <article class="entry" id="agent-stream">
+        <h2>Text while it is being written</h2>
+        <p>The answer arrives as a form, so its text sits inside unfinished JSON. The app reads the part that is there and sends new words to the page as they come.</p>
+        <p>If the text turns into SQL, the live text stops there. A staff user may be watching, and what has been sent can’t be taken back. The complete answer follows, with the SQL removed for staff.</p>
+      </article>
+      <article class="entry" id="agent-events">
+        <h2>A page that can come back</h2>
+        <p>Every step is stored with a number before it is shown. A page that loses its connection says which number it saw last, gets what it missed, and then follows along live. Nothing is shown twice.</p>
+        <p>The words of an answer being written are the exception. They aren’t stored, because the finished answer replaces them.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="tools.html">Previous: The tools</a>
+        <a href="checks.html">Next: The query checks</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

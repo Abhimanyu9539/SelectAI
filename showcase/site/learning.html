@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learning from use: Select AI</title>
+  <meta name="description" content="Business terms, ratings and verified examples: how people teach it, and what isn’t known about the effect.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Learning from use: Select AI">
+  <meta property="og:description" content="Business terms, ratings and verified examples: how people teach it, and what isn’t known about the effect.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html" aria-current="page">Learning from use</a>
+              <ol class="notes__entries">
+                <li><a href="#learning-terms">Words with two meanings</a></li>
+                <li><a href="#learning-review">Ratings go to a person</a></li>
+                <li><a href="#learning-examples">Examples somebody checked</a></li>
+                <li><a href="#learning-unknown">What isn’t known</a></li>
+              </ol>
+            </li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Learning from use</h1>
+        <p class="section__lede">The model isn’t trained on this plant, and it doesn’t learn by itself. What it knows about how people here talk comes from what they write down.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 86" role="img" aria-labelledby="learning-t">
+            <title id="learning-t">A rating is reviewed by an admin with all of the agent's steps, saved as a verified example, and put in the prompt for later questions</title>
+            <defs><marker id="learning-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-blue" x="0" y="10" width="178" height="64" rx="9"/>
+            <text class="g-t g-t--blue" x="89.0" y="38.5" text-anchor="middle">A rating</text>
+            <text class="g-s g-s--blue" x="89.0" y="56.5" text-anchor="middle">up or down, a comment</text>
+            <rect class="g-blue" x="194" y="10" width="178" height="64" rx="9"/>
+            <text class="g-t g-t--blue" x="283.0" y="38.5" text-anchor="middle">A review</text>
+            <text class="g-s g-s--blue" x="283.0" y="56.5" text-anchor="middle">every step, every query</text>
+            <path class="g-line" d="M178 42 H192" marker-end="url(#learning-tip)"/>
+            <rect class="g-blue" x="388" y="10" width="178" height="64" rx="9"/>
+            <text class="g-t g-t--blue" x="477.0" y="38.5" text-anchor="middle">An example</text>
+            <text class="g-s g-s--blue" x="477.0" y="56.5" text-anchor="middle">a checked query</text>
+            <path class="g-line" d="M372 42 H386" marker-end="url(#learning-tip)"/>
+            <rect class="g-blue" x="582" y="10" width="178" height="64" rx="9"/>
+            <text class="g-t g-t--blue" x="671.0" y="38.5" text-anchor="middle">In the prompt</text>
+            <text class="g-s g-s--blue" x="671.0" y="56.5" text-anchor="middle">for similar questions</text>
+            <path class="g-line" d="M566 42 H580" marker-end="url(#learning-tip)"/>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="learning-terms">
+        <h2>Words with two meanings</h2>
+        <p>“Scrap” can be tonnes of finished coil, or a count of rejected slabs. “Rejects” can be coils that failed inspection, or lab results out of range. A glossary lists such terms, and each meaning names the tables and columns it stands for.</p>
+        <p>It tells the agent two things: when to ask, and what to offer. A term with one meaning needs no question, only the right table. Admins edit the glossary in the app.</p>
+      </article>
+      <article class="entry" id="learning-review">
+        <h2>Ratings go to a person</h2>
+        <p>Anyone can rate their own answer, with a comment. Nothing changes because of it. A rating puts the answer in a review queue, where an admin sees the question, the comment and everything the agent did: each step, each query, and every message to the model and back.</p>
+        <p>Changing a rating puts it back in the queue, even if it had been dealt with, because the person may have found something new.</p>
+      </article>
+      <article class="entry" id="learning-examples">
+        <h2>Examples somebody checked</h2>
+        <p>From a good answer, an admin can make a verified example: the question and its SQL, corrected if needed. The newest 30 for a database go into the prompt, and the agent follows their tables and filters when a similar question comes up.</p>
+        <p>They respect access. If an example uses a table that this person can’t see, or one with a column hidden from them, it is left out of their prompt.</p>
+      </article>
+      <article class="entry" id="learning-unknown">
+        <h2>What isn’t known</h2>
+        <p>I don’t know how much the examples help. Finding out takes two <a href="evals.html">eval runs</a> of the same questions, with them and without, and only one has been done.</p>
+        <p>An example’s SQL is checked, but it isn’t run. A misspelled column gets through and would teach the agent a mistake. For now the person who adds it has to try it first.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="answers.html">Previous: Answers and charts</a>
+        <a href="dashboards.html">Next: Dashboards</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

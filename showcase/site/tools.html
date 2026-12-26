@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The tools: Select AI</title>
+  <meta name="description" content="Seven tools are all the model can use. How each is described, what it accepts and what it gives back.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="The tools: Select AI">
+  <meta property="og:description" content="Seven tools are all the model can use. How each is described, what it accepts and what it gives back.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html" aria-current="page">The tools</a>
+              <ol class="notes__entries">
+                <li><a href="#tools-few">Few tools, each with one job</a></li>
+                <li><a href="#tools-manual">The description is the manual</a></li>
+                <li><a href="#tools-names">Names are checked, never pasted</a></li>
+                <li><a href="#tools-errors">Errors that say what to do next</a></li>
+                <li><a href="#tools-rows">Fifty rows, and the whole result</a></li>
+                <li><a href="#tools-answer">What isn’t a tool</a></li>
+              </ol>
+            </li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>The tools</h1>
+        <p class="section__lede">The model can’t touch a database, a file or the network. It can fill in one of seven forms, and the app decides what happens. Most of the agent’s behaviour was decided by how these were written.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 308" role="img" aria-labelledby="tools-t">
+            <title id="tools-t">Seven tools stand between the model and the app. Two of them, ask_user and request_go_ahead, wait for a person</title>
+            <defs><marker id="tools-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-box" x="0" y="0" width="140" height="306" rx="9"/>
+            <text class="g-t g-t--box" x="70.0" y="141" text-anchor="middle">The model</text>
+            <text class="g-s g-s--box" x="70.0" y="159" text-anchor="middle">picks a tool</text>
+            <text class="g-s g-s--box" x="70.0" y="176" text-anchor="middle">and fills it in</text>
+            <rect class="g-navy" x="620" y="0" width="140" height="306" rx="9"/>
+            <text class="g-t g-t--navy" x="690.0" y="141" text-anchor="middle">The app</text>
+            <text class="g-s g-s--navy" x="690.0" y="159" text-anchor="middle">checks it</text>
+            <text class="g-s g-s--navy" x="690.0" y="176" text-anchor="middle">and does it</text>
+            <rect class="g-blue" x="250" y="0" width="260" height="36" rx="9"/>
+            <text class="g-t g-t--blue" x="380.0" y="23" text-anchor="middle">search_schema</text>
+            <path class="g-line" d="M140 18 H248" marker-end="url(#tools-tip)"/>
+            <path class="g-line" d="M510 18 H618" marker-end="url(#tools-tip)"/>
+            <rect class="g-blue" x="250" y="45" width="260" height="36" rx="9"/>
+            <text class="g-t g-t--blue" x="380.0" y="68" text-anchor="middle">describe_tables</text>
+            <path class="g-line" d="M140 63 H248" marker-end="url(#tools-tip)"/>
+            <path class="g-line" d="M510 63 H618" marker-end="url(#tools-tip)"/>
+            <rect class="g-blue" x="250" y="90" width="260" height="36" rx="9"/>
+            <text class="g-t g-t--blue" x="380.0" y="113" text-anchor="middle">sample_values</text>
+            <path class="g-line" d="M140 108 H248" marker-end="url(#tools-tip)"/>
+            <path class="g-line" d="M510 108 H618" marker-end="url(#tools-tip)"/>
+            <rect class="g-blue" x="250" y="135" width="260" height="36" rx="9"/>
+            <text class="g-t g-t--blue" x="380.0" y="158" text-anchor="middle">check_sql</text>
+            <path class="g-line" d="M140 153 H248" marker-end="url(#tools-tip)"/>
+            <path class="g-line" d="M510 153 H618" marker-end="url(#tools-tip)"/>
+            <rect class="g-blue" x="250" y="180" width="260" height="36" rx="9"/>
+            <text class="g-t g-t--blue" x="380.0" y="203" text-anchor="middle">run_sql</text>
+            <path class="g-line" d="M140 198 H248" marker-end="url(#tools-tip)"/>
+            <path class="g-line" d="M510 198 H618" marker-end="url(#tools-tip)"/>
+            <rect class="g-amber" x="250" y="225" width="260" height="36" rx="9"/>
+            <text class="g-t g-t--amber" x="380.0" y="248" text-anchor="middle">ask_user</text>
+            <path class="g-line" d="M140 243 H248" marker-end="url(#tools-tip)"/>
+            <path class="g-line" d="M510 243 H618" marker-end="url(#tools-tip)"/>
+            <rect class="g-amber" x="250" y="270" width="260" height="36" rx="9"/>
+            <text class="g-t g-t--amber" x="380.0" y="293" text-anchor="middle">request_go_ahead</text>
+            <path class="g-line" d="M140 288 H248" marker-end="url(#tools-tip)"/>
+            <path class="g-line" d="M510 288 H618" marker-end="url(#tools-tip)"/>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="tools-few">
+        <h2>Few tools, each with one job</h2>
+        <p>Three find data: <code>search_schema</code>, <code>describe_tables</code> and <code>sample_values</code>. Two work with SQL: <code>check_sql</code> and <code>run_sql</code>. Two ask a person: <code>ask_user</code> and <code>request_go_ahead</code>.</p>
+        <p>There is no tool for charts, because a chart is part of the answer, and none for dates, because the app fills those in. They are always sent in the same order. The tools come first in every request, so if they moved around, nothing after them could be read from the model service’s prompt cache.</p>
+      </article>
+      <article class="entry" id="tools-manual">
+        <h2>The description is the manual</h2>
+        <p>A tool’s description is its manual. It says what the tool does, and usually when to use it and what comes back. The rules in the prompt add the order: look the tables up first, then write SQL. Some descriptions also say when not to use a tool: <code>ask_user</code> ends with “Don’t ask when one reading is clearly meant”, or it would ask all the time.</p>
+        <p>The inputs are strict. A tool accepts its own fields and no others. If something doesn’t fit, the model gets a short message about what is wrong and can try again. The turn goes on.</p>
+      </article>
+      <article class="entry" id="tools-names">
+        <h2>Names are checked, never pasted</h2>
+        <p><code>sample_values</code> shows how a value is really written, such as “Mill 3” and not “M3”. The model gives a table and a column, and the app writes the query.</p>
+        <p>Pasting names into SQL is the classic way to let an attacker in. Here both names must first be found in the list of tables and columns this person may see. Only then is the query built, and it still goes through the same checks as any other.</p>
+      </article>
+      <article class="entry" id="tools-errors">
+        <h2>Errors that say what to do next</h2>
+        <p>When a query is too large, <code>run_sql</code> doesn’t just fail. It says how many rows the query would read, what the limit is, and to call <code>request_go_ahead</code> with a reason and a smaller query. The model does exactly that.</p>
+        <p>An unknown table points to the search. A table that is hidden from this person gives the same message as one that doesn’t exist, so an error never confirms that something is being hidden.</p>
+      </article>
+      <article class="entry" id="tools-rows">
+        <h2>Fifty rows, and the whole result</h2>
+        <p>The model sees at most 50 rows of a result. It also gets the number of rows kept and, for each column, how many values there are, the lowest, the highest and the total. That is enough to write about a result of a thousand rows without reading them all.</p>
+        <p>It also gets the result’s id. The final answer names that id, and the page draws the table and the chart from the stored rows. The model never copies the rows into a chart, so a point or a bar can’t be wrong. The sentences are its own, and so is the short note on a highlighted point.</p>
+      </article>
+      <article class="entry" id="tools-answer">
+        <h2>What isn’t a tool</h2>
+        <p>The final answer looks like text, but it is a form too: a title, two to four sentences, the result it is about, a chart, three follow-up questions and the tables used.</p>
+        <p>The app checks it like any other input. The result must belong to this conversation, and every column the chart names must be in it. An answer that fails goes back to the model once, with the reason.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="data.html">Previous: Plant data and catalog</a>
+        <a href="agent.html">Next: The agent loop</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

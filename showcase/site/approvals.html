@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pauses and approvals: Select AI</title>
+  <meta name="description" content="How a turn waits for a person for hours, and why a go-ahead covers one query and nothing else.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Pauses and approvals: Select AI">
+  <meta property="og:description" content="How a turn waits for a person for hours, and why a go-ahead covers one query and nothing else.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html" aria-current="page">Pauses and approvals</a>
+              <ol class="notes__entries">
+                <li><a href="#approvals-saved">What is saved when a turn stops</a></li>
+                <li><a href="#approvals-first">The first reply wins</a></li>
+                <li><a href="#approvals-fingerprint">What the fingerprint covers</a></li>
+                <li><a href="#approvals-worker">Where a large query runs</a></li>
+                <li><a href="#approvals-always">Asked every time</a></li>
+                <li><a href="#approvals-limits">What it doesn’t do</a></li>
+              </ol>
+            </li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Pauses and approvals</h1>
+        <p class="section__lede">Two of the tools need an answer from a person, who may be at lunch. The agent has to be able to stop completely, and to pick up as if it hadn’t.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 86" role="img" aria-labelledby="approvals-t">
+            <title id="approvals-t">A turn stops at a large query, is saved, waits for a reply that can come hours later, is claimed once, and goes on</title>
+            <defs><marker id="approvals-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-blue" x="0" y="10" width="136" height="64" rx="9"/>
+            <text class="g-t g-t--blue" x="68.0" y="38.5" text-anchor="middle">It stops</text>
+            <text class="g-s g-s--blue" x="68.0" y="56.5" text-anchor="middle">a large query</text>
+            <rect class="g-amber" x="156" y="10" width="136" height="64" rx="9"/>
+            <text class="g-t g-t--amber" x="224.0" y="38.5" text-anchor="middle">Saved</text>
+            <text class="g-s g-s--amber" x="224.0" y="56.5" text-anchor="middle">in the database</text>
+            <path class="g-line" d="M136 42 H154" marker-end="url(#approvals-tip)"/>
+            <rect class="g-amber" x="312" y="10" width="136" height="64" rx="9"/>
+            <text class="g-t g-t--amber" x="380.0" y="38.5" text-anchor="middle">A reply</text>
+            <text class="g-s g-s--amber" x="380.0" y="56.5" text-anchor="middle">maybe hours later</text>
+            <path class="g-line" d="M292 42 H310" marker-end="url(#approvals-tip)"/>
+            <rect class="g-blue" x="468" y="10" width="136" height="64" rx="9"/>
+            <text class="g-t g-t--blue" x="536.0" y="38.5" text-anchor="middle">Claimed</text>
+            <text class="g-s g-s--blue" x="536.0" y="56.5" text-anchor="middle">the first one wins</text>
+            <path class="g-line" d="M448 42 H466" marker-end="url(#approvals-tip)"/>
+            <rect class="g-blue" x="624" y="10" width="136" height="64" rx="9"/>
+            <text class="g-t g-t--blue" x="692.0" y="38.5" text-anchor="middle">It goes on</text>
+            <text class="g-s g-s--blue" x="692.0" y="56.5" text-anchor="middle">from there</text>
+            <path class="g-line" d="M604 42 H622" marker-end="url(#approvals-tip)"/>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="approvals-saved">
+        <h2>What is saved when a turn stops</h2>
+        <p>The model can call several tools in one reply, and only one of them may ask a person. The others still run. Their results are saved together with the open question, because the model must get all of them back in one message, in the order it asked.</p>
+        <p>Then the loop ends. No process waits, so the app can be restarted in between. When the reply comes, the saved results and the reply go back together, and the turn continues.</p>
+      </article>
+      <article class="entry" id="approvals-first">
+        <h2>The first reply wins</h2>
+        <p>Someone may have the same conversation open in two tabs and click in both. The reply is checked first, so one that doesn’t fit leaves the pause as it was. Then the turn is claimed while its row is locked. The second reply finds it already running and is told so.</p>
+        <p>Without the lock, both could start the turn, and the same query would run twice.</p>
+      </article>
+      <article class="entry" id="approvals-fingerprint">
+        <h2>What the fingerprint covers</h2>
+        <p>A go-ahead is stored as a fingerprint of three things: the query, the person and the database. Spacing, comments and capital letters in names are evened out first, so the same query always gives the same fingerprint. Text values stay exactly as written.</p>
+        <p>The date is left out. A query says “today” with a placeholder, <code>{today}</code>, and the app fills it in after the fingerprint is taken. An approved “last 14 days” still holds tomorrow.</p>
+      </article>
+      <article class="entry" id="approvals-worker">
+        <h2>Where a large query runs</h2>
+        <p>An approved query can take minutes, so it runs in a separate worker process and not in the web server. The job carries the query and the name of the connection. It never carries the database’s address or password: the worker looks those up itself, so they never pass through the queue.</p>
+        <p>If the worker doesn’t answer in time, the run ends with a message instead of hanging.</p>
+      </article>
+      <article class="entry" id="approvals-always">
+        <h2>Asked every time</h2>
+        <p>Running a saved query, or SQL that an admin edited, is stricter than the agent. If it is over the limit it asks every time, even if the same query was approved before.</p>
+        <p>The reason is practical. These runs reply at once when they are small. An old approval would let a large one through, and the page would wait on it for minutes. When someone says yes, it runs in the background and the page checks on it.</p>
+      </article>
+      <article class="entry" id="approvals-limits">
+        <h2>What it doesn’t do</h2>
+        <p>An approval has no end date. It also doesn’t remember how large the query was, so it still holds when the table has grown tenfold.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="checks.html">Previous: The query checks</a>
+        <a href="access.html">Next: Access and roles</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

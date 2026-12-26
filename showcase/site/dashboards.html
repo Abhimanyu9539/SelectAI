@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboards: Select AI</title>
+  <meta name="description" content="Reports that refresh by themselves: whose access they use, what stops two runs at once, and where the model comes in.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Dashboards: Select AI">
+  <meta property="og:description" content="Reports that refresh by themselves: whose access they use, what stops two runs at once, and where the model comes in.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html" aria-current="page">Dashboards</a>
+              <ol class="notes__entries">
+                <li><a href="#dashboards-report">A report is three things</a></li>
+                <li><a href="#dashboards-claim">Claimed before it runs</a></li>
+                <li><a href="#dashboards-owner">As the owner, as of now</a></li>
+                <li><a href="#dashboards-schedule">Schedules</a></li>
+                <li><a href="#dashboards-limit">Over the limit</a></li>
+                <li><a href="#dashboards-insight">The one-line insight</a></li>
+              </ol>
+            </li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Dashboards</h1>
+        <p class="section__lede">A question is asked once. A dashboard asks it every morning, with nobody watching. So a refresh doesn’t use the agent at all.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 152" role="img" aria-labelledby="dashboards-t">
+            <title id="dashboards-t">A refresh: the clock finds a dashboard that is due, its reports are claimed, the SQL runs as the owner through the same checks, and the report gets a new result or keeps the old one with the reason</title>
+            <defs><marker id="dashboards-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-blue" x="0" y="45" width="124" height="60" rx="9"/>
+            <text class="g-t g-t--blue" x="62.0" y="71.5" text-anchor="middle">The clock</text>
+            <text class="g-s g-s--blue" x="62.0" y="89.5" text-anchor="middle">every minute</text>
+            <rect class="g-blue" x="142" y="45" width="124" height="60" rx="9"/>
+            <text class="g-t g-t--blue" x="204.0" y="71.5" text-anchor="middle">Claimed</text>
+            <text class="g-s g-s--blue" x="204.0" y="89.5" text-anchor="middle">one run each</text>
+            <path class="g-line" d="M124 75 H140" marker-end="url(#dashboards-tip)"/>
+            <rect class="g-blue" x="284" y="45" width="124" height="60" rx="9"/>
+            <text class="g-t g-t--blue" x="346.0" y="71.5" text-anchor="middle">As the owner</text>
+            <text class="g-s g-s--blue" x="346.0" y="89.5" text-anchor="middle">access read now</text>
+            <path class="g-line" d="M266 75 H282" marker-end="url(#dashboards-tip)"/>
+            <rect class="g-blue" x="426" y="45" width="124" height="60" rx="9"/>
+            <text class="g-t g-t--blue" x="488.0" y="71.5" text-anchor="middle">The checks</text>
+            <text class="g-s g-s--blue" x="488.0" y="89.5" text-anchor="middle">all of them</text>
+            <path class="g-line" d="M408 75 H424" marker-end="url(#dashboards-tip)"/>
+            <rect class="g-box" x="610" y="0" width="150" height="60" rx="9"/>
+            <text class="g-t g-t--box" x="685.0" y="26.5" text-anchor="middle">A new result</text>
+            <text class="g-s g-s--box" x="685.0" y="44.5" text-anchor="middle">and a new line</text>
+            <rect class="g-box" x="610" y="90" width="150" height="60" rx="9"/>
+            <text class="g-t g-t--box" x="685.0" y="116.5" text-anchor="middle">The old one</text>
+            <text class="g-s g-s--box" x="685.0" y="134.5" text-anchor="middle">with the reason</text>
+            <path class="g-line" d="M550 68 C582 68 578 30 608 30" marker-end="url(#dashboards-tip)"/>
+            <path class="g-line" d="M550 82 C582 82 578 120 608 120" marker-end="url(#dashboards-tip)"/>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="dashboards-report">
+        <h2>A report is three things</h2>
+        <p>A saved query, a chart and the last result. Pinning an answer copies the query and the chart, and the report shows that result straight away.</p>
+        <p>A refresh runs the saved SQL again and swaps the result. Asking the question again would cost a model call, and one morning the model might write a different query. Then the numbers would change and nobody would know why.</p>
+      </article>
+      <article class="entry" id="dashboards-claim">
+        <h2>Claimed before it runs</h2>
+        <p>Refreshing starts with a claim: the report is marked as refreshing, but only if it isn’t already. Two clicks, or a click and the schedule, give one run.</p>
+        <p>If a worker dies halfway, the claim would stay forever. So a claim older than ten minutes counts as free. A job that waited in the queue for longer than that is dropped, because by then the report may have been claimed again.</p>
+      </article>
+      <article class="entry" id="dashboards-owner">
+        <h2>As the owner, as of now</h2>
+        <p>A dashboard is shared, but its queries run with the owner’s access and the owner’s scan limit, read again for every refresh. There is one set of rules per dashboard, whoever clicks.</p>
+        <p>If the owner’s account is turned off, or the owner lost access, the refresh stops. The report says why and keeps showing its last result. Viewers don’t get around their own access: to open the dashboard they must be allowed every table on it.</p>
+      </article>
+      <article class="entry" id="dashboards-schedule">
+        <h2>Schedules</h2>
+        <p>A dashboard refreshes at most once an hour, in the time zone set for the app, so 08:00 stays 08:00 all year. After a weekend with the worker switched off it refreshes once, and not once for every run it missed.</p>
+        <p>One thing is still wrong. The word “today” inside a query follows the computer’s own clock. In Docker that is UTC, so in India it is a day behind until half past five in the morning.</p>
+      </article>
+      <article class="entry" id="dashboards-limit">
+        <h2>Over the limit</h2>
+        <p>A table grows, and one day a report’s query passes the owner’s scan limit. Nobody is there to ask, so the report waits. It keeps the last result and shows how many rows it would read now.</p>
+        <p>The owner or an admin can approve it. Or the owner can ask the same question for the last seven days only, and let that answer take the report’s place.</p>
+      </article>
+      <article class="entry" id="dashboards-insight">
+        <h2>The one-line insight</h2>
+        <p>After a refresh, the model may write one line about the new result, such as which mill stands out. It is a small call that sees at most 50 rows and has no tools.</p>
+        <p>It is also optional. If it fails or takes too long, the report refreshes without the line. A dashboard should never be out of date because a model was busy.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="learning.html">Previous: Learning from use</a>
+        <a href="evals.html">Next: Evals</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

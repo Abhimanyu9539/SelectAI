@@ -30,6 +30,7 @@
         <li><a href="#architecture">Architecture</a></li>
         <li><a href="#workflows">Workflows</a></li>
         <li><a href="#engineering">Engineering</a></li>
+        <li><a href="engineering.html">Notes</a></li>
         <li><a href="#evals">Evals</a></li>
         <li><a href="#decisions">Decisions</a></li>
         <li><a href="#about">About</a></li>
@@ -48,7 +49,7 @@
         <div class="hero__actions">
           <a class="btn btn--primary" href="#demo">Watch the demo</a>
           <a class="btn" href="https://github.com/Abhimanyu9539/SelectAI">Code on GitHub</a>
-          <a class="btn" href="#engineering">How the checks work</a>
+          <a class="btn" href="engineering.html">Engineering notes</a>
         </div>
       </div>
     </section>
@@ -176,7 +177,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
       <div class="wrap">
         <h2 id="tools-title">Seven tools, and nothing else</h2>
         <p class="section__lede">The model has no database connection of its own. All it can do is call one of seven tools I
-          wrote, read what comes back, and decide what to do next. What it is able to do was decided here.</p>
+          wrote, read what comes back, and decide what to do next. What it is able to do was decided here. <a href="tools.html">How the tools were designed</a> is in the notes.</p>
 
         <h3 class="toolset">To find the data</h3>
         <ul>
@@ -225,7 +226,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
           <li class="tool">
             <div><h4><code>request_go_ahead</code></h4><p>Asks before a large query runs.</p> <span class="waits">Waits for a person</span></div>
             <dl><div><dt>The model sends</dt><dd>The query, a one-line reason, and a smaller query with a label</dd></div><div><dt>It gets back</dt><dd>Run, the smaller one, or cancel</dd></div></dl>
-            <div><p>The row count and the limit you see come from the app, never from the model. If the query turns out to be within the limit, nobody is asked and the model is told to run it. The app estimates the smaller query too, but doesn’t insist that it is smaller.</p>
+            <div><p>The row count and the limit you see come from the app, never from the model. If the query turns out to be within the limit, nobody is asked and the model is told to run it.</p>
               <details><summary>What the model reads</summary><p>Ask the user to approve a query that is over their scan limit. Give the exact SQL, a one-line reason the large scan is needed, and a narrower query with a short label (for example ‘Last 30 days only’) that the user can pick instead. The turn pauses until the user decides. Use it only for SQL that check_sql or run_sql reported as over the limit.</p></details></div>
           </li>
         </ul>
@@ -273,7 +274,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <div class="trace__app"><p class="trace__who">The app</p>
               <p>1 row.</p></div>
             <p class="trace__note">A wasted call: the model already had its rows. It still does this, in 7 of the 9 questions I checked
-              since. But now the query doesn’t run and the next reply has to be the answer, so it can’t go on.</p>
+              since. But now the query doesn’t run, and the next reply has to be the answer.</p>
           </li>
           <li>
             <div class="trace__model"><p class="trace__who">The model</p>
@@ -502,6 +503,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
         <h2 id="engineering-title">Engineering</h2>
         <p class="section__lede">A wrong sentence can be corrected. A query that has run can’t be taken back. Most of the
           work went into what happens between the model’s SQL and the database.</p>
+        <p class="section__actions"><a class="btn btn--primary" href="engineering.html">Read the engineering notes</a> <a class="btn" href="issues.html">Issues and fixes</a></p>
 
         <article class="split note">
           <h3>Rules in code, not in the prompt</h3>
@@ -516,6 +518,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
               of it again. Each call leaves one audit record, and so does a query that was refused.</p>
             <p>Staff don’t get the query behind an answer. The server removes it from every response, even when
               the model writes it into a sentence.</p>
+            <p class="more">More in the notes: <a href="checks.html">the query checks</a> and <a href="access.html">access and roles</a></p>
           </div>
         </article>
 
@@ -528,6 +531,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <p>When the agent needs a person, the turn is saved in the database and the loop ends. Nothing sits in memory
               waiting. The reply can come hours later, or after a restart, and the turn goes on from the same place. If two
               replies arrive at once, the first one claims the turn and the second is turned away.</p>
+            <p class="more">More in the notes: <a href="agent.html">the agent loop</a> and <a href="tools.html">the tools</a></p>
           </div>
         </article>
 
@@ -550,6 +554,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <p>The date is left out on purpose. A saved report over “the last 14 days” would otherwise need a new approval
               every morning. The price is that an approval has no end date, and it still holds if the table grows. Running a saved query or edited SQL yourself is
               stricter: over the limit, it asks every time.</p>
+            <p class="more">More in the notes: <a href="approvals.html">pauses and approvals</a></p>
           </div>
         </article>
 
@@ -559,7 +564,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <p>A dashboard refresh doesn’t ask the question again. It reruns the saved SQL, so the same report can’t come
               back with a different query one morning. The only model call is an optional one-line insight, and if that call
               fails the report refreshes without it.</p>
-            
+            <p class="more">More in the notes: <a href="dashboards.html">dashboards</a></p>
           </div>
         </article>
       </div>
@@ -567,8 +572,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
 
     <section id="evals" class="wrap section" aria-labelledby="evals-title">
       <h2 id="evals-title">Evals</h2>
-      <p class="section__lede">The evals run the agent’s query and compare the rows with a reference query’s rows. No model
-        judges the wording.</p>
+      <p class="section__lede">The evals run the agent’s query and compare the rows with a reference query’s rows. No model judges the wording. <a href="evals.html">How the grading works</a> is in the notes.</p>
       <div class="split split--tight split--even">
         <div>
           <table class="table table--numbers">
@@ -592,7 +596,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <li>Only 5 of the 35 ran again after the fix.</li>
             <li>Costs are at Sonnet 5.5 prices.</li>
             <li>Some questions can’t be graded on rows. Chart changes are graded on the chart. For “no data” questions,
-              nothing should come back. Some only check that the agent stopped to ask.</li>
+              nothing should come back.</li>
           </ul>
         </div>
       </div>
@@ -601,15 +605,9 @@ GROUP BY m.name ORDER BY m.name</code></pre>
           <h3>Contained at the second try: running a finished query again</h3>
           <p>On one question the model had its rows and kept calling tools anyway, until it hit the limit of 25 calls and
             the turn failed. First I told it to answer once it has the rows, and refused to run the same SQL twice. A later
-            question still took 16 calls. So now the loop decides: when the model asks for rows it already has, its next
-            reply gets no tools and has to be the answer. The model still asks, but only once: the nine real questions since
-            took 3 to 6 calls each.</p>
-        </article>
-        <article>
-          <h3>Still failing: asking too early</h3>
-          <p>Asked for events at each coil yard, the model requests a go-ahead before it has narrowed the query to the
-            yards. The narrowed query then needs a second go-ahead, which the test doesn’t allow. Nothing unsafe happens,
-            but the person is asked twice.</p>
+            question still took 16 calls. So now the loop decides: when the model sends the same SQL
+            again, its next reply gets no tools and has to be the answer. The nine real questions since took 3 to 6 calls
+            each. <a href="issues.html#issue-repeats">The whole story</a></p>
         </article>
       </div>
     </section>
@@ -640,7 +638,8 @@ GROUP BY m.name ORDER BY m.name</code></pre>
     <section id="next" class="wrap section split" aria-labelledby="next-title">
       <div>
         <h2 id="next-title">Planned, not built</h2>
-        <p class="section__lede">Asking, reusing and dashboards work today. These come next.</p>
+        <p class="section__lede">Asking, reusing and dashboards work today. These come next, after the <a href="issues.html">problems that
+          are still open</a>.</p>
       </div>
       <ul class="bullets bullets--large">
         <li>Alerts and digests</li>
@@ -669,6 +668,8 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <ul class="about__links">
               <li><a href="https://github.com/Abhimanyu9539/SelectAI">The code on GitHub</a></li>
               <li><a href="https://github.com/Abhimanyu9539/SelectAI#readme">The README</a></li>
+              <li><a href="engineering.html">Engineering notes</a></li>
+              <li><a href="issues.html">Issues and fixes</a></li>
               <li><a href="https://www.linkedin.com/in/abhimanyu-dasarwar/">LinkedIn</a></li>
               <li><a href="https://abhimanyu9539.github.io/complaint-management-system/">Resolvr, my earlier project</a></li>
             </ul>

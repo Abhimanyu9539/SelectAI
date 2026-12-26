@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The query checks: Select AI</title>
+  <meta name="description" content="What every query goes through before it runs, whoever wrote it.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="The query checks: Select AI">
+  <meta property="og:description" content="What every query goes through before it runs, whoever wrote it.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html" aria-current="page">The query checks</a>
+              <ol class="notes__entries">
+                <li><a href="#checks-parse">Parsed, not searched for bad words</a></li>
+                <li><a href="#checks-functions">Functions that go around the list</a></li>
+                <li><a href="#checks-columns">Columns, stars and whole rows</a></li>
+                <li><a href="#checks-cap">One row more than the cap</a></li>
+                <li><a href="#checks-estimate">Reading the plan, not the clock</a></li>
+                <li><a href="#checks-fences">The last fences</a></li>
+                <li><a href="#checks-record">One record per call</a></li>
+              </ol>
+            </li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>The query checks</h1>
+        <p class="section__lede">The model, an admin, a saved query and a dashboard all hand their SQL to the same service. It trusts none of them.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 198" role="img" aria-labelledby="checks-t">
+            <title id="checks-t">Every query passes six checks in the same order. Under each is what it turns away; the last one waits for a person</title>
+            <defs><marker id="checks-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <path class="g-way" d="M0 62 H760"/>
+            <rect class="g-gate" x="4" y="47" width="8" height="30" rx="2"/>
+            <text class="g-t" x="4" y="24" text-anchor="start">Login</text>
+            <text class="g-s" x="4" y="110" text-anchor="start">Anything that</text>
+            <text class="g-s" x="4" y="128" text-anchor="start">writes</text>
+            <rect class="g-gate" x="131" y="47" width="8" height="30" rx="2"/>
+            <text class="g-t" x="131" y="24" text-anchor="start">One SELECT</text>
+            <text class="g-s" x="131" y="110" text-anchor="start">Two statements,</text>
+            <text class="g-s" x="131" y="128" text-anchor="start">locks, functions</text>
+            <text class="g-s" x="131" y="146" text-anchor="start">that get around</text>
+            <text class="g-s" x="131" y="164" text-anchor="start">the table list</text>
+            <rect class="g-gate" x="258" y="47" width="8" height="30" rx="2"/>
+            <text class="g-t" x="258" y="24" text-anchor="start">Tables</text>
+            <text class="g-s" x="258" y="110" text-anchor="start">Hidden tables</text>
+            <text class="g-s" x="258" y="128" text-anchor="start">and columns</text>
+            <rect class="g-gate" x="385" y="47" width="8" height="30" rx="2"/>
+            <text class="g-t" x="385" y="24" text-anchor="start">Row cap</text>
+            <text class="g-s" x="385" y="110" text-anchor="start">Rows past</text>
+            <text class="g-s" x="385" y="128" text-anchor="start">the first 1,000</text>
+            <rect class="g-gate" x="512" y="47" width="8" height="30" rx="2"/>
+            <text class="g-t" x="512" y="24" text-anchor="start">Estimate</text>
+            <text class="g-s" x="512" y="110" text-anchor="start">Queries the</text>
+            <text class="g-s" x="512" y="128" text-anchor="start">database</text>
+            <text class="g-s" x="512" y="146" text-anchor="start">can’t plan</text>
+            <rect class="g-gate g-gate--amber" x="639" y="40" width="12" height="44" rx="2"/>
+            <text class="g-t" x="639" y="24" text-anchor="start">Go-ahead</text>
+            <text class="g-s" x="639" y="110" text-anchor="start">Too many rows,</text>
+            <text class="g-s" x="639" y="128" text-anchor="start">unless a person</text>
+            <text class="g-s" x="639" y="146" text-anchor="start">said yes</text>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="checks-parse">
+        <h2>Parsed, not searched for bad words</h2>
+        <p>Looking for words like DELETE is easy to fool and blocks innocent queries. The SQL is parsed instead, and the result must be exactly one SELECT, with nothing inside it that writes or locks rows.</p>
+        <p>Parsing also gives a reliable list of the tables a query reads. A query can give a part of itself a name, and that name may be the same as a real table’s. The check knows the two apart, so a hidden table can’t slip in behind such a name.</p>
+      </article>
+      <article class="entry" id="checks-functions">
+        <h2>Functions that go around the list</h2>
+        <p>Some PostgreSQL functions take the name of a table, or a whole query, as a piece of text. The parser sees only a function with some text in it, so the table never shows up in the list.</p>
+        <p>Those functions are refused by name, along with the ones that read files, pause, or end other people’s connections. A list like this can miss one. The login still couldn’t write, but it could read a table that should have stayed hidden. Of all the checks, this is the one I would look at first when adding another kind of database.</p>
+      </article>
+      <article class="entry" id="checks-columns">
+        <h2>Columns, stars and whole rows</h2>
+        <p>An admin can hide a single column. A query that names it is refused. So is a star on that table, because a star would include it.</p>
+        <p>PostgreSQL has a third way: using a table’s own name as if it were a column gives the whole row, hidden columns too. That is refused as well. The check is deliberately cautious and sometimes says no to a harmless query. The message then tells the model to list the columns it needs.</p>
+      </article>
+      <article class="entry" id="checks-cap">
+        <h2>One row more than the cap</h2>
+        <p>A result has at most 1,000 rows. The app asks the database for 1,001. If the extra one comes, the result was cut, and the page and the model are both told so. Without it, exactly 1,000 rows could mean either.</p>
+        <p>A smaller limit that is already in the query is kept.</p>
+      </article>
+      <article class="entry" id="checks-estimate">
+        <h2>Reading the plan, not the clock</h2>
+        <p>Before a query runs, the database is asked how it would run it. From that plan the app adds up the rows it would read. It uses the query without the app’s cap of 1,000, because a cap makes a full scan look cheap.</p>
+        <p>The estimate can be too low when one table is looked up again and again from another. One of the queries on the project page was estimated at 17,285 rows and really read about 20,700. The time shown next to it assumes a fixed speed, until a large run takes long enough to measure the real one. On this data none has yet.</p>
+      </article>
+      <article class="entry" id="checks-fences">
+        <h2>The last fences</h2>
+        <p>The query runs in a read-only transaction and is stopped after 30 seconds, or after 300 if a person approved it. If the database reports an error, only its first line is passed on. If it can’t be reached, the message says only that, because the original would name the server and the user.</p>
+        <p>Checking a query and running it are separate calls, and running makes every check again.</p>
+      </article>
+      <article class="entry" id="checks-record">
+        <h2>One record per call</h2>
+        <p>Every check and every run leaves one record: the SQL as written, the SQL that ran, who asked, the estimate, the outcome and the result. A refused query leaves one too.</p>
+        <p>Those records do more than audit. They hold the results after the cache has let go of them, and they decide who may open a shared link, because they list the tables that were read.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="agent.html">Previous: The agent loop</a>
+        <a href="approvals.html">Next: Pauses and approvals</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

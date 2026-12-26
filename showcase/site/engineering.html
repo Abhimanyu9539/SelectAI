@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Engineering notes: Select AI</title>
+  <meta name="description" content="How Select AI works, area by area: the tools, the agent loop, the query checks, approvals, access, dashboards and evals.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Engineering notes: Select AI">
+  <meta property="og:description" content="How Select AI works, area by area: the tools, the agent loop, the query checks, approvals, access, dashboards and evals.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html" aria-current="page">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html">Access and roles</a></li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Engineering notes</h1>
+        <p class="section__lede">How Select AI works, area by area, roughly in the order a question moves through it. What went
+          wrong along the way is on <a href="issues.html">Issues and fixes</a>.</p>
+      </header>
+      <ol class="areas">
+        <li>
+          <h2><a href="data.html">Plant data and catalog</a></h2>
+          <p>The two steel plant databases, what is in them, and what the model is told about them.</p>
+          <ul>
+            <li><a href="data.html#data-plant">PLANT_DB: production</a></li>
+            <li><a href="data.html#data-quality">QUALITY_DB: quality and customers</a></li>
+            <li><a href="data.html#data-coil">The same coil in both</a></li>
+            <li><a href="data.html#data-descriptions">Descriptions live in the database</a></li>
+            <li><a href="data.html#data-catalog">A line per table, columns on request</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="tools.html">The tools</a></h2>
+          <p>Seven tools are all the model can use. How each is described, what it accepts and what it gives back.</p>
+          <ul>
+            <li><a href="tools.html#tools-few">Few tools, each with one job</a></li>
+            <li><a href="tools.html#tools-manual">The description is the manual</a></li>
+            <li><a href="tools.html#tools-names">Names are checked, never pasted</a></li>
+            <li><a href="tools.html#tools-errors">Errors that say what to do next</a></li>
+            <li><a href="tools.html#tools-rows">Fifty rows, and the whole result</a></li>
+            <li><a href="tools.html#tools-answer">What isn’t a tool</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="agent.html">The agent loop</a></h2>
+          <p>One loop, written by hand: how a turn runs, when it stops, and how its text reaches the page.</p>
+          <ul>
+            <li><a href="agent.html#agent-turn">One turn, step by step</a></li>
+            <li><a href="agent.html#agent-history">A history that only grows</a></li>
+            <li><a href="agent.html#agent-prompt">What goes where in the prompt</a></li>
+            <li><a href="agent.html#agent-stop">Knowing when to stop</a></li>
+            <li><a href="agent.html#agent-retry">One more try for a broken answer</a></li>
+            <li><a href="agent.html#agent-stream">Text while it is being written</a></li>
+            <li><a href="agent.html#agent-events">A page that can come back</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="checks.html">The query checks</a></h2>
+          <p>What every query goes through before it runs, whoever wrote it.</p>
+          <ul>
+            <li><a href="checks.html#checks-parse">Parsed, not searched for bad words</a></li>
+            <li><a href="checks.html#checks-functions">Functions that go around the list</a></li>
+            <li><a href="checks.html#checks-columns">Columns, stars and whole rows</a></li>
+            <li><a href="checks.html#checks-cap">One row more than the cap</a></li>
+            <li><a href="checks.html#checks-estimate">Reading the plan, not the clock</a></li>
+            <li><a href="checks.html#checks-fences">The last fences</a></li>
+            <li><a href="checks.html#checks-record">One record per call</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="approvals.html">Pauses and approvals</a></h2>
+          <p>How a turn waits for a person for hours, and why a go-ahead covers one query and nothing else.</p>
+          <ul>
+            <li><a href="approvals.html#approvals-saved">What is saved when a turn stops</a></li>
+            <li><a href="approvals.html#approvals-first">The first reply wins</a></li>
+            <li><a href="approvals.html#approvals-fingerprint">What the fingerprint covers</a></li>
+            <li><a href="approvals.html#approvals-worker">Where a large query runs</a></li>
+            <li><a href="approvals.html#approvals-always">Asked every time</a></li>
+            <li><a href="approvals.html#approvals-limits">What it doesn’t do</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="access.html">Access and roles</a></h2>
+          <p>Who sees which tables, how staff are kept from SQL, and why a shared link isn’t a key.</p>
+          <ul>
+            <li><a href="access.html#access-rules">A role’s rule, or your own</a></li>
+            <li><a href="access.html#access-hidden">Hidden means not mentioned</a></li>
+            <li><a href="access.html#access-sql">Staff and SQL</a></li>
+            <li><a href="access.html#access-links">A link isn’t a key</a></li>
+            <li><a href="access.html#access-fresh">Read fresh, every time</a></li>
+            <li><a href="access.html#access-notfound">Not found, not forbidden</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="answers.html">Answers and charts</a></h2>
+          <p>How a result becomes a short text, a table and a chart, and what changes when a person edits it.</p>
+          <ul>
+            <li><a href="answers.html#answers-form">The model picks, the code draws</a></li>
+            <li><a href="answers.html#answers-highlight">A highlight is a rule</a></li>
+            <li><a href="answers.html#answers-values">Values made safe</a></li>
+            <li><a href="answers.html#answers-change">Three ways to change a chart</a></li>
+            <li><a href="answers.html#answers-edit">When an admin edits the SQL</a></li>
+            <li><a href="answers.html#answers-colours">Colours and gaps</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="learning.html">Learning from use</a></h2>
+          <p>Business terms, ratings and verified examples: how people teach it, and what isn’t known about the effect.</p>
+          <ul>
+            <li><a href="learning.html#learning-terms">Words with two meanings</a></li>
+            <li><a href="learning.html#learning-review">Ratings go to a person</a></li>
+            <li><a href="learning.html#learning-examples">Examples somebody checked</a></li>
+            <li><a href="learning.html#learning-unknown">What isn’t known</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="dashboards.html">Dashboards</a></h2>
+          <p>Reports that refresh by themselves: whose access they use, what stops two runs at once, and where the model comes in.</p>
+          <ul>
+            <li><a href="dashboards.html#dashboards-report">A report is three things</a></li>
+            <li><a href="dashboards.html#dashboards-claim">Claimed before it runs</a></li>
+            <li><a href="dashboards.html#dashboards-owner">As the owner, as of now</a></li>
+            <li><a href="dashboards.html#dashboards-schedule">Schedules</a></li>
+            <li><a href="dashboards.html#dashboards-limit">Over the limit</a></li>
+            <li><a href="dashboards.html#dashboards-insight">The one-line insight</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="evals.html">Evals</a></h2>
+          <p>How answers are graded by their rows, what the sample shows, and what it can’t show.</p>
+          <ul>
+            <li><a href="evals.html#evals-rows">Rows, not wording</a></li>
+            <li><a href="evals.html#evals-pairs">Pairs that belong together</a></li>
+            <li><a href="evals.html#evals-kinds">Three ways to grade</a></li>
+            <li><a href="evals.html#evals-setup">A fixed day and a low limit</a></li>
+            <li><a href="evals.html#evals-sample">What the sample says</a></li>
+            <li><a href="evals.html#evals-found">What it found</a></li>
+          </ul>
+        </li>
+        <li>
+          <h2><a href="operations.html">Operations</a></h2>
+          <p>What runs where, how long things are kept, what a question costs, and what is still missing.</p>
+          <ul>
+            <li><a href="operations.html#operations-parts">Nine containers</a></li>
+            <li><a href="operations.html#operations-traces">Traces without SQL</a></li>
+            <li><a href="operations.html#operations-results">Results in two places</a></li>
+            <li><a href="operations.html#operations-purge">The nightly clean-up</a></li>
+            <li><a href="operations.html#operations-restart">After a restart</a></li>
+            <li><a href="operations.html#operations-cost">What a question costs</a></li>
+            <li><a href="operations.html#operations-tests">Tests with a stand-in model</a></li>
+            <li><a href="operations.html#operations-missing">What is missing</a></li>
+          </ul>
+        </li>
+      </ol>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Access and roles: Select AI</title>
+  <meta name="description" content="Who sees which tables, how staff are kept from SQL, and why a shared link isn’t a key.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Access and roles: Select AI">
+  <meta property="og:description" content="Who sees which tables, how staff are kept from SQL, and why a shared link isn’t a key.">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Site">
+      <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="index.html">Project page</a></li>
+        <li><a href="engineering.html" aria-current="page">Engineering notes</a></li>
+        <li><a href="issues.html">Issues and fixes</a></li>
+        <li><a href="https://github.com/Abhimanyu9539/SelectAI">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <div class="wrap notes">
+    <aside class="notes__side">
+      <details class="notes__toc" open>
+        <summary>Contents</summary>
+        <nav aria-label="Engineering notes">
+          <ol class="notes__areas">
+            <li><a href="engineering.html">Overview</a></li>
+            <li><a href="data.html">Plant data and catalog</a></li>
+            <li><a href="tools.html">The tools</a></li>
+            <li><a href="agent.html">The agent loop</a></li>
+            <li><a href="checks.html">The query checks</a></li>
+            <li><a href="approvals.html">Pauses and approvals</a></li>
+            <li><a href="access.html" aria-current="page">Access and roles</a>
+              <ol class="notes__entries">
+                <li><a href="#access-rules">A role’s rule, or your own</a></li>
+                <li><a href="#access-hidden">Hidden means not mentioned</a></li>
+                <li><a href="#access-sql">Staff and SQL</a></li>
+                <li><a href="#access-links">A link isn’t a key</a></li>
+                <li><a href="#access-fresh">Read fresh, every time</a></li>
+                <li><a href="#access-notfound">Not found, not forbidden</a></li>
+              </ol>
+            </li>
+            <li><a href="answers.html">Answers and charts</a></li>
+            <li><a href="learning.html">Learning from use</a></li>
+            <li><a href="dashboards.html">Dashboards</a></li>
+            <li><a href="evals.html">Evals</a></li>
+            <li><a href="operations.html">Operations</a></li>
+            <li><a href="issues.html">Issues and fixes</a></li>
+          </ol>
+        </nav>
+      </details>
+    </aside>
+
+    <main id="main" class="notes__main">
+      <header class="notes__head">
+        <h1>Access and roles</h1>
+        <p class="section__lede">There are two roles, admin and staff, and a rule for each database. The hard part isn’t the rule. It is every place where a hidden thing could still show up.</p>
+        <figure class="diagram">
+          <div class="diagram__scroll" tabindex="0" role="region" aria-label="Diagram, scrolls sideways on small screens">
+            <svg viewBox="-1 -1 762 200" role="img" aria-labelledby="access-t">
+            <title id="access-t">The same answer for three people: an admin sees text, chart, table and SQL; staff see all but the SQL; someone without access to the table is refused</title>
+            <defs><marker id="access-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g-head" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="g-navy" x="0" y="69" width="170" height="60" rx="9"/>
+            <text class="g-t g-t--navy" x="85.0" y="95.5" text-anchor="middle">One answer</text>
+            <text class="g-s g-s--navy" x="85.0" y="113.5" text-anchor="middle">shared by a link</text>
+            <rect class="g-box" x="340" y="0" width="420" height="54" rx="9"/>
+            <text class="g-t g-t--box" x="550.0" y="23.5" text-anchor="middle">An admin</text>
+            <text class="g-s g-s--box" x="550.0" y="41.5" text-anchor="middle">text, chart, table and SQL</text>
+            <rect class="g-box" x="340" y="72" width="420" height="54" rx="9"/>
+            <text class="g-t g-t--box" x="550.0" y="95.5" text-anchor="middle">Staff</text>
+            <text class="g-s g-s--box" x="550.0" y="113.5" text-anchor="middle">text, chart and table</text>
+            <rect class="g-box" x="340" y="144" width="420" height="54" rx="9"/>
+            <text class="g-t g-t--box" x="550.0" y="167.5" text-anchor="middle">Someone without one of its tables</text>
+            <text class="g-s g-s--box" x="550.0" y="185.5" text-anchor="middle">refused, even with the link</text>
+            <path class="g-line" d="M170 90 C260 90 250 27 338 27" marker-end="url(#access-tip)"/>
+            <path class="g-line" d="M170 99 H338" marker-end="url(#access-tip)"/>
+            <path class="g-line" d="M170 108 C260 108 250 171 338 171" marker-end="url(#access-tip)"/>
+            </svg>
+          </div>
+        </figure>
+      </header>
+      <article class="entry" id="access-rules">
+        <h2>A role’s rule, or your own</h2>
+        <p>A rule says which tables someone may use, which columns are hidden and how many rows a query may read without asking. There is one for each role. A rule for a single person replaces their role’s rule on that database.</p>
+        <p>People can also lower their own scan limit, down from the ceiling an admin set. A newly connected database is open to admins only, until an admin gives staff a rule for it.</p>
+      </article>
+      <article class="entry" id="access-hidden">
+        <h2>Hidden means not mentioned</h2>
+        <p>Taking a table off the list isn’t enough, because other things talk about it. A visible column may link to it. A business term may be defined by it. A verified example may use it.</p>
+        <p>So before the model sees anything, the links are cleared and those terms and examples are left out. Asking about the table gets the same reply as asking about one that doesn’t exist. Two gaps are known. The descriptions of the other tables, and the free text of a business term, aren’t searched for hidden names.</p>
+      </article>
+      <article class="entry" id="access-sql">
+        <h2>Staff and SQL</h2>
+        <p>Staff get answers without the SQL. The server removes it from every response, so there is nothing to find in the browser. It also looks inside texts: if one contains a query, the whole text is replaced by a line that says so. The model is told not to write one for staff in the first place.</p>
+        <p>The check looks for a whole query, from SELECT to FROM. A loose fragment, such as a single condition, could still get through.</p>
+      </article>
+      <article class="entry" id="access-links">
+        <h2>A link isn’t a key</h2>
+        <p>An answer can be shared by link, and the link is hard to guess. That isn’t what protects it. The reader has to sign in, and must be allowed every table the whole conversation has read, including earlier questions.</p>
+        <p>If one of those tables has a hidden column for them, the link is refused too. The owner can turn it off at any time.</p>
+      </article>
+      <article class="entry" id="access-fresh">
+        <h2>Read fresh, every time</h2>
+        <p>Access isn’t remembered from sign-in. It is read again for every question, every run and every refresh. If an admin takes a table away, a saved query that uses it stops working at once, and a new question in an old conversation can’t use it. The answers already in that conversation stay readable for the person who asked.</p>
+        <p>The same goes for accounts. The session cookie only says who someone is. Whether the account is still active is looked up on every request, so a disabled user is out at their next click.</p>
+      </article>
+      <article class="entry" id="access-notfound">
+        <h2>Not found, not forbidden</h2>
+        <p>Asking for someone else’s conversation, saved query or dashboard gives “not found”, exactly as if it didn’t exist. “Forbidden” would confirm that it does.</p>
+        <p>It applies to admins too. Being an admin gives access to settings and to the review of rated answers, not to other people’s dashboards.</p>
+      </article>
+      <nav class="notes__pager" aria-label="Next and previous page">
+        <a href="approvals.html">Previous: Pauses and approvals</a>
+        <a href="answers.html">Next: Answers and charts</a>
+      </nav>
+    </main>
+  </div>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="notes.js"></script>
+</body>
+</html>

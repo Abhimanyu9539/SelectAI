@@ -4,7 +4,9 @@ Ask a steel plant's databases questions in plain English. An agent writes the SQ
 checks before it touches the data.
 
 **[See the project page](https://abhimanyu9539.github.io/SelectAI/)**: a real query you can approve or cancel, a
-recorded demo, the agent's tools, the architecture, the evals and the decisions behind them.
+recorded demo, the agent's tools, the architecture, the evals and the decisions behind them. It
+also has [engineering notes](https://abhimanyu9539.github.io/SelectAI/engineering.html) for each area, and a page of
+[issues and fixes](https://abhimanyu9539.github.io/SelectAI/issues.html).
 
 The data is synthetic. It was generated for this project: PLANT_DB with 10 production tables and QUALITY_DB with 8
 quality tables.
