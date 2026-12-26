@@ -1,7 +1,7 @@
 """The one place that talks to the model: the client, the request, the streamed call, and the token bill.
 
 Requests reach Claude through OpenRouter's Anthropic-compatible endpoint. They never send `thinking`,
-`temperature`, `top_p`, `top_k` or `tool_choice`, and always set the effort explicitly.
+`temperature`, `top_p`, `top_k` or a forced `tool_choice`, and always set the effort explicitly.
 """
 
 import copy
@@ -25,8 +25,12 @@ def make_client(settings: Settings) -> anthropic.AsyncAnthropic:
     )
 
 
-def build_request(system: list[dict], messages: list[dict], settings: Settings) -> dict:
-    """Keyword arguments for client.messages.stream. The final answer must match AnswerSpec."""
+def build_request(system: list[dict], messages: list[dict], settings: Settings, answer_now: bool = False) -> dict:
+    """Keyword arguments for client.messages.stream. The final answer must match AnswerSpec.
+
+    With `answer_now` the model can't call a tool, so its reply is the final answer. The tools and the system prompt
+    are still read from the cache; the messages may not be.
+    """
     request = {
         "model": settings.agent_model,
         "max_tokens": settings.agent_max_tokens,
@@ -38,6 +42,8 @@ def build_request(system: list[dict], messages: list[dict], settings: Settings) 
             "format": {"type": "json_schema", "schema": ANSWER_SCHEMA},
         },
     }
+    if answer_now:
+        request["tool_choice"] = {"type": "none"}
     if settings.agent_fallback_model:
         request["extra_body"] = {
             "fallbacks": [{"model": settings.agent_fallback_model}]

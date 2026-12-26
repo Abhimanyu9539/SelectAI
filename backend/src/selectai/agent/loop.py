@@ -9,6 +9,7 @@ The long part never leaves a conversation running: any failure ends the turn as 
 
 import json
 import logging
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
@@ -44,7 +45,10 @@ NO_VALID_ANSWER = "Select AI couldn't put its answer together. Try asking again.
 SKIPPED = "Skipped: ask one thing at a time. Ask again after this is answered."
 WITHIN_LIMIT = "This query is within the scan limit; call run_sql."
 RUN_APPROVED = "The user approved this exact SQL. Call run_sql with it unchanged."
-ALREADY_RAN = "You already ran this SQL and have its rows. Reply with the final answer now."
+ALREADY_RAN = "You already have the rows. Reply with the final answer now."
+
+# SQL the model sometimes sends for no reason when it already has its rows, such as "SELECT 1 AS placeholder".
+FILLER_SQL = re.compile(r"\s*select\s+1(\s+as\s+\w+)?(\s+where\s+false)?\s*;?\s*", re.IGNORECASE)
 
 # Tools that show a step chip: its kind, and its label while the tool runs. The other tools show none.
 STEPS = {
@@ -97,6 +101,7 @@ class _TurnState:
     results: dict[str, list[str]] = field(default_factory=dict)
     ran: dict[str, str] = field(default_factory=dict)  # SQL -> its result_id, for the same results
     last_sql: str | None = None
+    answer_now: bool = False  # it asked again for rows it has, so its next reply has to be the answer
     retried_answer: bool = False
     model_calls: int = 0
 
@@ -227,7 +232,7 @@ class Agent:
 
         for _ in range(self.settings.agent_max_model_calls):
             request = build_request(
-                system, await self.store.load_messages(cid), self.settings
+                system, await self.store.load_messages(cid), self.settings, state.answer_now
             )
             response = await self._call_model(request, state, events)
             # Stored before any tool runs and never edited: the history only grows, which keeps the cache valid.
@@ -263,9 +268,11 @@ class Agent:
         """Run the response's tool calls in order. Returns True when one of them paused the turn.
 
         The first ask_user or request_go_ahead may pause; any later one in the same response is skipped. Every
-        other call still runs, except run_sql with SQL that already gave its rows. Without a pause, all results go
-        back in one message; with one, they wait in pending.
+        other call still runs, except SQL that already gave its rows, and filler once there are rows. If the model
+        had seen those rows, its next reply can only be the answer. Without a pause, all results go back in one
+        message; with one, they wait in pending.
         """
+        seen = dict(state.ran)  # the rows it had when it wrote this response
         results: dict[str, dict] = {}  # tool_use_id -> tool_result block
         order: list[str] = []
         pausing_call, pause = None, None
@@ -293,14 +300,19 @@ class Agent:
                     )
                 continue
             sql = str(block.input.get("sql"))
-            if block.name == "run_sql" and sql in state.ran:
-                repeat = {"result_id": state.ran[sql], "message": ALREADY_RAN}
+            filler = FILLER_SQL.fullmatch(sql) is not None
+            if block.name in SQL_TOOLS and (sql in state.ran or (filler and seen)):
+                repeat = {"message": ALREADY_RAN}
+                if sql in state.ran:
+                    repeat["result_id"] = state.ran[sql]
                 results[block.id] = _tool_result(block.id, json.dumps(repeat), False)
+                state.answer_now |= bool(seen) and (filler or sql in seen)
                 continue
             await self._wrote_sql(block, events, state)
             output = await self._run_tool(block, tctx, events)
             if output.result is not None:
-                state.ran[sql] = output.result.result_id
+                if not filler:
+                    state.ran[sql] = output.result.result_id
                 state.results[output.result.result_id] = [
                     c.name for c in output.result.columns
                 ]

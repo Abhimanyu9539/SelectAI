@@ -255,3 +255,10 @@ async def test_call_model_streams_events_and_returns_the_final_message():
 async def test_call_model_works_without_an_event_handler():
     final = object()
     assert await call_model(FakeClient(FakeStream(["e1"], final)), {}) is final
+
+
+def test_answer_now_rules_out_tool_calls_and_changes_nothing_else():
+    request = build_request(SYSTEM, conversation(), settings(), answer_now=True)
+    assert request.pop("tool_choice") == {"type": "none"}
+    # The tools stay in the request: the history has calls to them, and the cached prompt starts with them.
+    assert request == build_request(SYSTEM, conversation(), settings())
