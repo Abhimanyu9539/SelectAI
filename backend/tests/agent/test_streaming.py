@@ -40,3 +40,14 @@ def test_nothing_new_once_the_answer_string_is_closed():
 
 def test_a_json_answer_that_is_not_text_gives_none():
     assert AnswerTextStreamer().feed('{"answer":42}') is None
+
+
+def test_the_live_text_stops_where_sql_starts():
+    # A staff user may be watching, and the server can't take a query back once part of it was sent.
+    chunks = ['{"answer":"The query is: ', "SEL", "ECT coil_id", " FROM coils", '. It lists coils."', "}"]
+    assert "".join(new or "" for new in feed_all(chunks)) == "The query is: SEL"
+
+
+def test_select_as_an_ordinary_word_is_sent_once_and_whole():
+    chunks = ['{"answer":"Sel', "ect", " a", " mill, or ask", ' Select AI again."', "}"]
+    assert "".join(new or "" for new in feed_all(chunks)) == "Select a mill, or ask Select AI again."

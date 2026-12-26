@@ -78,8 +78,16 @@ def build_system(catalog: Catalog) -> list[dict]:
     return blocks
 
 
-def build_user_turn(question: str, today: date, scan_limit: int) -> str:
+# Only for staff, and in the user message, so the cached system prompt stays the same for everyone.
+NO_SQL = (
+    " This user may not see SQL: never write any in your answer, in any form. If they ask for the query, say that only "
+    "admins can see it, and explain in plain words what it does."
+)
+
+
+def build_user_turn(question: str, today: date, scan_limit: int, role: str = "admin") -> str:
     return (
-        f"Today is {today:%A %d %B %Y} ({today.isoformat()}). Your scan limit is {scan_limit:,} rows.\n\n"
+        f"Today is {today:%A %d %B %Y} ({today.isoformat()}). Your scan limit is {scan_limit:,} rows."
+        f"{NO_SQL if role == 'staff' else ''}\n\n"
         f"Question: {question}"
     )

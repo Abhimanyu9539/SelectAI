@@ -94,7 +94,7 @@ async def list_conversations(
     type: Literal["charts", "tables", "pinned"] | None = None,
 ) -> list[dict]:
     rows = await request.app.state.store.list_for_user(user.id, q, connection_id, type)
-    return [conversation_summary(row) for row in rows]
+    return [redact_for(user.role, conversation_summary(row)) for row in rows]
 
 
 @router.get("/{conversation_id}")

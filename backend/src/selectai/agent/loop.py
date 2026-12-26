@@ -132,7 +132,7 @@ class Agent:
     ) -> int:
         """Claim the turn, store the question and announce it. A follow-up raises ConversationBusy while busy."""
         turn = 1 if first else await self.store.begin_turn(conversation_id, question)
-        user_turn = build_user_turn(question, today, tctx.query.policy.scan_limit)
+        user_turn = build_user_turn(question, today, tctx.query.policy.scan_limit, tctx.query.role)
         await self.store.append_message(
             conversation_id, "user", [{"type": "text", "text": user_turn}]
         )
