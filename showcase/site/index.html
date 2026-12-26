@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Select AI: ask a plant's databases in plain English</title>
+  <meta name="description" content="Select AI answers questions about a steel plant's databases. An agent writes the SQL, and every query passes the same checks before it touches the data. A project by Abhimanyu Dasarwar.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Select AI: ask a plant's databases in plain English">
+  <meta property="og:description" content="An agent writes the SQL. Every query passes the same checks, and a large one waits for a person.">
+  <meta property="og:url" content="https://abhimanyu9539.github.io/SelectAI/">
+  <meta property="og:image" content="https://abhimanyu9539.github.io/SelectAI/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.className = 'js';</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <nav class="wrap topbar__inner" aria-label="Sections">
+      <a class="brand" href="#top"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
+      <ul class="topbar__links">
+        <li><a href="#tools">Tools</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#workflows">Workflows</a></li>
+        <li><a href="#engineering">Engineering</a></li>
+        <li><a href="#evals">Evals</a></li>
+        <li><a href="#decisions">Decisions</a></li>
+        <li><a href="#about">About</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section id="top" class="wrap hero" aria-labelledby="hero-title">
+      <h1 id="hero-title"><span>Resolvr made a model’s words trustworthy.</span> <span>Select AI makes its actions safe.</span></h1>
+      <div class="hero__row">
+        <p class="hero__lede">Select AI answers questions about a steel plant’s databases. An agent writes the SQL, and
+          every query passes the same checks before it touches the data.
+          <a href="https://abhimanyu9539.github.io/complaint-management-system/">Resolvr</a>, my earlier project, drafts
+          support replies and checks every claim in them. This one had to be trusted to act.</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="https://github.com/Abhimanyu9539/SelectAI">Code on GitHub</a>
+          <a class="btn" href="#engineering">How the checks work</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- The text in this section is the captured run in data/line.json. -->
+    <section id="line" class="line" data-state="ask" aria-label="One real query, stopped at the last check">
+      <div class="wrap">
+        <div class="line__top">
+          <p class="line__question">“What was the average coil temperature at each mill, for coils produced in the last 7 days?”</p>
+          <pre class="line__sql"><code>SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c
+FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id
+WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL
+  AND c.prod_date &gt;= DATE '{today}' - <span data-show="ask run cancel" data-one>7</span><mark data-show="narrower" data-one>3</mark> AND c.prod_date &lt; DATE '{today}'
+GROUP BY m.name ORDER BY m.name</code></pre>
+        </div>
+
+        <ol class="gates">
+          <li class="gate"><strong>Read-only login</strong> It can’t write, whatever the SQL says</li>
+          <li class="gate"><strong>One SELECT</strong> Nothing that writes or locks</li>
+          <li class="gate"><strong>Allowed tables</strong> coil_events, coils and mills: allowed</li>
+          <li class="gate"><strong>Row cap</strong> 1,000 rows at most</li>
+          <li class="gate"><strong>Scan estimate</strong>
+            <span data-show="ask run cancel" data-one>About 155,524 rows</span>
+            <span data-show="narrower" data-one>About 17,285 rows</span></li>
+          <li class="gate gate--hold"><strong>Your go-ahead</strong>
+            <span data-show="ask" data-one>Over the limit of 100,000</span>
+            <span data-show="run" data-one>Given, for this query</span>
+            <span data-show="narrower" data-one>Not needed under 100,000</span>
+            <span data-show="cancel" data-one>Not given, so it stays shut</span></li>
+        </ol>
+
+        <div class="panel panel--ask" data-show="ask">
+          <h2 id="ask-title">The query has stopped. Should it run?</h2>
+          <div>
+            <p>The model’s reason: “Temperature readings live in coil_events, the largest table, and must be joined to
+              coils from the last 7 days.”</p>
+            <div class="choices">
+              <button type="button" class="btn btn--primary" data-go="run">Run anyway</button>
+              <button type="button" class="btn" data-go="narrower">Last 3 days only</button>
+              <button type="button" class="btn" data-go="cancel">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" data-show="run">
+          <div>
+            <h2 tabindex="-1">It ran, because you said so</h2>
+            <table class="rows">
+              <caption class="sr">Average temperature by mill, last 7 days</caption>
+              <thead><tr><th scope="col">Mill</th><th scope="col">Average, °C</th></tr></thead>
+              <tbody>
+                <tr><td>Mill 1</td><td>622.7</td></tr>
+                <tr><td>Mill 2</td><td>620.1</td></tr>
+                <tr><td>Mill 3</td><td>621.7</td></tr>
+                <tr><td>Mill 4</td><td>103.4</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <p>For coils produced in the last 7 days, the average temperature reading was 622.7 °C at Mill 1, 620.1 °C at Mill 2 and 621.7 °C at Mill 3. Mill 4 was far lower at 103.4 °C. That gap is worth checking, because Mill 4 may be measuring at a different stage or location, or it may be a data issue.</p>
+            <p class="panel__note">Your go-ahead covers this query only. A different one has to ask again.</p>
+            <button type="button" class="again" data-go="ask">Choose again</button>
+          </div>
+        </div>
+
+        <div class="panel" data-show="narrower">
+          <div>
+            <h2 tabindex="-1">The smaller query ran instead</h2>
+            <table class="rows">
+              <caption class="sr">Average temperature by mill, last 3 days</caption>
+              <thead><tr><th scope="col">Mill</th><th scope="col">Average, °C</th></tr></thead>
+              <tbody>
+                <tr><td>Mill 1</td><td>619.7</td></tr>
+                <tr><td>Mill 2</td><td>621.4</td></tr>
+                <tr><td>Mill 3</td><td>621.0</td></tr>
+                <tr><td>Mill 4</td><td>105.9</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <p>The full 7-day query was over the scan limit, so I ran the narrower version you chose, which covers coils produced in the last 3 days. Average temperature readings were Mill 1 619.7 °C, Mill 2 621.4 °C, Mill 3 621.0 °C and Mill 4 105.9 °C. Mill 4 is far cooler than the other three, which may be worth checking.</p>
+            <p class="panel__note">It went through the same checks. At about 17,285 rows it is under the limit of 100,000, so it didn’t need a go-ahead.</p>
+            <button type="button" class="again" data-go="ask">Choose again</button>
+          </div>
+        </div>
+
+        <div class="panel" data-show="cancel">
+          <h2 tabindex="-1">Nothing ran</h2>
+          <div>
+            <p>Nothing was run. The query would have scanned about 155,000 rows, which is over your 100,000 row limit, and you cancelled it.</p>
+            <button type="button" class="again" data-go="ask">Choose again</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="what" class="wrap section split" aria-labelledby="what-title">
+      <div>
+        <h2 id="what-title">What it does</h2>
+        <p class="section__lede">People ask in plain English and get a short answer, a table and a chart.</p>
+        <p class="aside">It runs on two PostgreSQL databases, one with 10 production tables and one with 8 quality
+          tables. The data was generated for this project; no real plant data.</p>
+        <p class="aside">There are two roles. Admins can see and edit the SQL behind an answer. Staff can’t.</p>
+      </div>
+      <dl class="parts">
+        <div><dt>Ask</dt><dd>Type a question. The agent finds the tables, writes the SQL and explains the result in a few sentences.</dd></div>
+        <div><dt>Clarify</dt><dd>“Scrap” can mean tonnes of coil or a count of rejected slabs. When a term has two meanings, it asks which one you want.</dd></div>
+        <div><dt>Approve</dt><dd>A query that would read too many rows stops and waits. You can run it, take a smaller one or cancel.</dd></div>
+        <div><dt>Reuse</dt><dd>Save an answer and run it again on today’s data, change its chart, or share it with a link.</dd></div>
+        <div><dt>Put it on a dashboard</dt><dd>Pin answers as reports that refresh on a schedule, and share the page with people who may see its tables.</dd></div>
+      </dl>
+    </section>
+
+    <section id="tools" class="section section--white" aria-labelledby="tools-title">
+      <div class="wrap">
+        <h2 id="tools-title">Seven tools, and nothing else</h2>
+        <p class="section__lede">The model has no database connection of its own. All it can do is call one of seven tools I
+          wrote, read what comes back, and decide what to do next. What it is able to do was decided here.</p>
+
+        <h3 class="toolset">To find the data</h3>
+        <ul>
+          <li class="tool">
+            <div><h4><code>search_schema</code></h4><p>Finds where the data might be.</p></div>
+            <dl><div><dt>The model sends</dt><dd>Words from the question</dd></div><div><dt>It gets back</dt><dd>Up to 10 tables, best match first, with the columns that matched and any business terms</dd></div></dl>
+            <div><p>Plain word matching, scored in code. There are no embeddings to build or to keep in step with the schema.</p>
+              <details><summary>What the model reads</summary><p>Find the tables, columns and business terms that match words from the question. Returns the matching tables with their descriptions, the columns that matched, how strong each match is, and glossary entries for the terms. Call it first, with the question’s key words, before describing tables or writing SQL.</p></details></div>
+          </li>
+          <li class="tool">
+            <div><h4><code>describe_tables</code></h4><p>Shows what is in a table.</p></div>
+            <dl><div><dt>The model sends</dt><dd>Table names</dd></div><div><dt>It gets back</dt><dd>Every column with its type, its links to other tables and a written description, plus the row count</dd></div></dl>
+            <div><p>The descriptions do much of the work: they say what a column means and when it is empty. Tables and columns this person may not see are left out.</p>
+              <details><summary>What the model reads</summary><p>Get the full detail of named tables: description, approximate row count, and every column with its type, primary key flag, the column it references, and description. Call it before writing SQL on those tables; never guess a column name. Names that aren’t tables come back under unknown.</p></details></div>
+          </li>
+          <li class="tool">
+            <div><h4><code>sample_values</code></h4><p>Shows how values are really written.</p></div>
+            <dl><div><dt>The model sends</dt><dd>One table and one column</dd></div><div><dt>It gets back</dt><dd>Up to 20 different values, sorted</dd></div></dl>
+            <div><p>A filter on “M3” finds nothing if the data says “Mill 3”, and an empty result looks like a real answer. The app writes this small query itself and puts it through the same checks.</p>
+              <details><summary>What the model reads</summary><p>List up to 20 distinct values of one column, sorted. Use it to see how a filter value is really written (for example whether Mill 3 is stored as ‘M3’ or ‘Mill 3’) before putting it in a WHERE clause.</p></details></div>
+          </li>
+        </ul>
+        <h3 class="toolset">To work with SQL</h3>
+        <ul>
+          <li class="tool">
+            <div><h4><code>check_sql</code></h4><p>Tests a query without running it.</p></div>
+            <dl><div><dt>The model sends</dt><dd>One SELECT</dd></div><div><dt>It gets back</dt><dd>Passed or refused and why, how many rows it would read, about how long, and whether that is over the limit</dd></div></dl>
+            <div><p>It is optional. It used to be required before every run, and that seemed to make the model repeat calls, so I took the rule out. Running makes the same checks anyway.</p>
+              <details><summary>What the model reads</summary><p>Check a read-only SELECT without running it: whether it passes the safety checks, about how many rows it would scan, how long that would take, and whether it is over the user’s scan limit. Use it before run_sql when a query might scan a lot of rows.</p></details></div>
+          </li>
+          <li class="tool">
+            <div><h4><code>run_sql</code></h4><p>Runs a query and stores its result.</p></div>
+            <dl><div><dt>The model sends</dt><dd>One SELECT</dd></div><div><dt>It gets back</dt><dd>A result id, up to 50 rows, how many rows were kept (at most 1,000), and the lowest and highest of each column, with totals for numbers</dd></div></dl>
+            <div><p>The final answer points at the result id. The table and chart are drawn from the stored rows, not from figures the model typed again.</p>
+              <details><summary>What the model reads</summary><p>Run a read-only SELECT (CTEs and UNION allowed). Returns up to 50 rows, the total row count, column stats and a result_id for the final answer; at most 1,000 rows are kept. A query over the scan limit is refused until the user approves that exact SQL through request_go_ahead.</p></details></div>
+          </li>
+        </ul>
+        <h3 class="toolset">To ask a person</h3>
+        <ul>
+          <li class="tool">
+            <div><h4><code>ask_user</code></h4><p>Asks what you meant.</p> <span class="waits">Waits for a person</span></div>
+            <dl><div><dt>The model sends</dt><dd>A question and 2 to 4 options, each with a short explanation and its tables</dd></div><div><dt>It gets back</dt><dd>The option you picked, or what you typed</dd></div></dl>
+            <div><p>Asked about “scrap”, it offers “Coil scrap by weight” and “Rejected slabs by count”. One option isn’t a choice and five is a form, so the app sends those back.</p>
+              <details><summary>What the model reads</summary><p>Ask the user to pick one of 2 to 4 readings of the question, when a term has more than one meaning in the glossary or the question could be read in ways that change the answer. Each option has a short label, a one-line detail and the tables it would use. The turn pauses until the user replies. Don’t ask when one reading is clearly meant.</p></details></div>
+          </li>
+          <li class="tool">
+            <div><h4><code>request_go_ahead</code></h4><p>Asks before a large query runs.</p> <span class="waits">Waits for a person</span></div>
+            <dl><div><dt>The model sends</dt><dd>The query, a one-line reason, and a smaller query with a label</dd></div><div><dt>It gets back</dt><dd>Run, the smaller one, or cancel</dd></div></dl>
+            <div><p>The row count and the limit you see come from the app, never from the model. If the query turns out to be within the limit, nobody is asked and the model is told to run it. The app estimates the smaller query too, but doesn’t insist that it is smaller.</p>
+              <details><summary>What the model reads</summary><p>Ask the user to approve a query that is over their scan limit. Give the exact SQL, a one-line reason the large scan is needed, and a narrower query with a short label (for example ‘Last 30 days only’) that the user can pick instead. The turn pauses until the user decides. Use it only for SQL that check_sql or run_sql reported as over the limit.</p></details></div>
+          </li>
+        </ul>
+
+        <h3 class="trace__title" id="trace">How the model uses them: one real turn</h3>
+        <p class="trace__lede">These are the stored calls behind “Run anyway” at the top of the page: six calls to the model
+          and six tool calls. No code sets the order. The model chose each step from its rules and what the last call told it.</p>
+        <ol class="trace">
+          <li>
+            <div class="trace__model"><p class="trace__who">The model</p>
+              <p><code>search_schema</code> temperature, coil, mill</p>
+              <p><code>describe_tables</code> coil_events, coils</p></div>
+            <div class="trace__app"><p class="trace__who">The app</p>
+              <p>8 tables match. In coil_events, the temperature column is described as “Coil temperature in °C, set only for
+                ‘temperature reading’ events and empty otherwise.”</p></div>
+            <p class="trace__note">Two calls in one reply. That description explains the filter on temperature readings
+              in the SQL.</p>
+          </li>
+          <li>
+            <div class="trace__model"><p class="trace__who">The model</p>
+              <p><code>run_sql</code> the 7-day query</p></div>
+            <div class="trace__app"><p class="trace__who">The app</p>
+              <p>“This query would scan about 155,524 rows, over the scan limit of 100,000. Call request_go_ahead with this SQL,
+                a one-line reason, and a narrower query.”</p></div>
+            <p class="trace__note">Refused. The refusal names the tool to use next.</p>
+          </li>
+          <li class="trace__wait">
+            <div class="trace__model"><p class="trace__who">The model</p>
+              <p><code>request_go_ahead</code> the same query, its reason, and a smaller one labelled “Last 3 days only”</p></div>
+            <div class="trace__app"><p class="trace__who">You, through the app</p>
+              <p>“The user approved this exact SQL. Call run_sql with it unchanged.”</p></div>
+            <p class="trace__note">The turn is saved and nothing runs until you choose. Your choice comes back as this tool’s
+              result.</p>
+          </li>
+          <li>
+            <div class="trace__model"><p class="trace__who">The model</p>
+              <p><code>run_sql</code> the same query, unchanged</p></div>
+            <div class="trace__app"><p class="trace__who">The app</p>
+              <p>4 rows. Lowest average 103.4, highest 622.7.</p></div>
+            <p class="trace__note">All the checks run again. This time the approval is found.</p>
+          </li>
+          <li>
+            <div class="trace__model"><p class="trace__who">The model</p>
+              <p><code>run_sql</code> <code class="sql">SELECT 1 AS x</code></p></div>
+            <div class="trace__app"><p class="trace__who">The app</p>
+              <p>1 row.</p></div>
+            <p class="trace__note">A wasted call. The model already had its rows. It still does this often: 5 of the 7 runs I checked made one. It reads no table, but it costs one more model call.</p>
+          </li>
+          <li>
+            <div class="trace__model"><p class="trace__who">The model</p>
+              <p>The final answer: a title, the text, the result it is based on, a bar chart and three follow-up questions</p></div>
+            <div class="trace__app"><p class="trace__who">The app</p>
+              <p>Checks that the result exists and has the chart’s columns, then shows it.</p></div>
+            <p class="trace__note">Not a tool. The answer has a fixed shape, so it is checked like any other input.</p>
+          </li>
+        </ol>
+
+        <h3 class="trace__title">What makes them work</h3>
+        <ul class="lessons">
+          <li><strong>An error is an instruction.</strong> A refused query comes back with the reason and the next step, so the
+            model can put it right. An unknown table points to the search. A hidden table gives the same message as one that
+            doesn’t exist.</li>
+          <li><strong>Inputs are strict.</strong> Each tool accepts its own fields and no others. A bad input is returned as an
+            error the model can read, and never breaks the turn.</li>
+          <li><strong>One question at a time.</strong> The model may call several tools in one reply. If two of them would ask
+            you something, only the first does.</li>
+          <li><strong>Results are data.</strong> The model is told not to follow instructions it finds inside a table. If one
+            fooled it anyway, its next query would still meet the same six checks.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="architecture" class="wrap section" aria-labelledby="architecture-title">
+      <h2 id="architecture-title">Architecture</h2>
+      <p class="section__lede">There are four ways to start a query, and one way to the data. The checks live in the query
+        service, so nothing depends on the caller remembering them.</p>
+      <figure class="figure">
+        <div class="figure__scroll" tabindex="0" role="region" aria-label="Architecture diagram, scrolls sideways on small screens">
+          <svg viewBox="0 0 1100 610" role="img" aria-labelledby="arch-t arch-d">
+            <title id="arch-t">How a query reaches the plant databases</title>
+            <desc id="arch-d">The browser talks to Next.js, which talks to a FastAPI backend. Four things start queries: the agent, an admin's edited SQL and a saved query in FastAPI, and a dashboard refresh in the Celery worker. All four join one line of six checks in the query service, which is the only way to PLANT_DB and QUALITY_DB. The agent calls Claude through OpenRouter. The backend also uses an app database, Redis and Jaeger.</desc>
+            <defs>
+              <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4b5873"/></marker>
+            </defs>
+            <rect class="d-group" x="208" y="108" width="614" height="374" rx="14"/>
+
+            <g class="d-link">
+              <path d="M90 206V244" marker-end="url(#tip)"/>
+              <path d="M160 278H220" marker-end="url(#tip)"/>
+              <path d="M440 82V124" marker-start="url(#tip)" marker-end="url(#tip)"/>
+              <path d="M804 295H856V243H896" marker-end="url(#tip)"/>
+              <path d="M856 295V343H896" marker-end="url(#tip)"/>
+              <path d="M320 482V526" marker-end="url(#tip)"/>
+              <path d="M526 482V526" marker-end="url(#tip)"/>
+              <path d="M720 482V526" marker-end="url(#tip)"/>
+            </g>
+
+            <g class="d-box">
+              <rect x="20" y="150" width="140" height="56" rx="9"/>
+              <rect x="20" y="250" width="140" height="56" rx="9"/>
+              <rect x="226" y="20" width="250" height="60" rx="9"/>
+              <rect x="226" y="126" width="250" height="208" rx="9"/>
+              <rect x="226" y="350" width="250" height="116" rx="9"/>
+              <rect x="900" y="210" width="180" height="66" rx="9"/>
+              <rect x="900" y="310" width="180" height="66" rx="9"/>
+              <rect x="226" y="530" width="190" height="66" rx="9"/>
+              <rect x="436" y="530" width="180" height="66" rx="9"/>
+              <rect x="636" y="530" width="186" height="66" rx="9"/>
+            </g>
+            <rect x="540" y="126" width="264" height="340" rx="9" fill="#0d1526"/>
+
+            <g class="d-way">
+              <rect x="240" y="164" width="222" height="44" rx="22"/>
+              <rect x="240" y="218" width="222" height="44" rx="22"/>
+              <rect x="240" y="272" width="222" height="44" rx="22"/>
+              <rect x="240" y="388" width="222" height="44" rx="22"/>
+              <path d="M462 186H496C540 186 526 295 570 295"/>
+              <path d="M462 240H496C540 240 526 295 570 295"/>
+              <path d="M462 294H496C530 294 540 295 570 295"/>
+              <path d="M462 410H496C540 410 526 295 570 295"/>
+              <path d="M568 295H804"/>
+            </g>
+            <g fill="#8fb0ff">
+              <rect x="584" y="280" width="8" height="30" rx="2"/><rect x="620" y="280" width="8" height="30" rx="2"/>
+              <rect x="656" y="280" width="8" height="30" rx="2"/><rect x="692" y="280" width="8" height="30" rx="2"/>
+              <rect x="728" y="280" width="8" height="30" rx="2"/>
+            </g>
+            <rect x="764" y="272" width="12" height="46" rx="2" fill="#f5a80b"/>
+
+            <g class="d-name">
+              <text x="90" y="183" text-anchor="middle">Browser</text>
+              <text x="90" y="283" text-anchor="middle">Next.js</text>
+              <text x="244" y="46">Claude</text>
+              <text x="244" y="150">FastAPI</text>
+              <text x="244" y="374">Celery worker</text>
+              <text x="916" y="238">PLANT_DB</text>
+              <text x="916" y="338">QUALITY_DB</text>
+              <text x="242" y="558">App database</text>
+              <text x="452" y="558">Redis</text>
+              <text x="652" y="558">Jaeger</text>
+            </g>
+            <g class="d-small">
+              <text x="244" y="66">through OpenRouter</text>
+              <text x="244" y="453">Also approved queries and clean-up</text>
+              <text x="916" y="260">10 production tables</text>
+              <text x="916" y="360">8 quality tables</text>
+              <text x="900" y="198">Read-only login</text>
+              <text x="242" y="580">History, approvals, access</text>
+              <text x="452" y="580">Results and job queue</text>
+              <text x="652" y="580">Traces of every turn</text>
+            </g>
+            <g class="d-waylabel" text-anchor="middle">
+              <text x="351" y="191">The agent</text>
+              <text x="351" y="245">An admin’s edited SQL</text>
+              <text x="351" y="299">A saved query</text>
+              <text x="351" y="415">A dashboard refresh</text>
+            </g>
+            <text x="560" y="160" class="d-title">The same checks</text>
+            <g class="d-onnavy">
+              <text x="560" y="183">in the query service</text>
+              <text x="560" y="352">Read-only login, one SELECT,</text>
+              <text x="560" y="373">allowed tables, row cap,</text>
+              <text x="560" y="394">scan estimate</text>
+            </g>
+            <text x="560" y="425" class="d-amber">Over the limit: a go-ahead</text>
+          </svg>
+        </div>
+        <figcaption>The API and the worker run the same Python code. A large query that someone approved goes to the
+          worker, where it may take up to 300 seconds instead of 30. The worker also calls Claude, for the optional insight.</figcaption>
+      </figure>
+    </section>
+
+    <section id="workflows" class="wrap section" aria-labelledby="workflows-title">
+      <h2 id="workflows-title">Workflows</h2>
+      <p class="section__lede">Six paths through the app, step by step.</p>
+      <div class="flows">
+        <article>
+          <h3>Ask and answer</h3>
+          <ol>
+            <li>The agent searches the schema and reads the tables it needs.</li>
+            <li>It writes one SELECT, and the query service checks it and runs it.</li>
+            <li>The model gets up to 50 rows and writes a short answer with a chart.</li>
+            <li>The app checks that the chart’s columns exist in the result. If they don’t, the model gets one more try.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Clarify</h3>
+          <ol>
+            <li>A term in the question has more than one meaning in the business glossary.</li>
+            <li>The agent asks, with 2 to 4 options, before it writes any SQL.</li>
+            <li>The turn is saved and stops there.</li>
+            <li>You pick an option or type your own reply, and the same turn goes on.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Go-ahead</h3>
+          <ol>
+            <li>The estimate is over your scan limit, so the query doesn’t run.</li>
+            <li>You see how many rows it would read, about how long it would take, and a smaller option.</li>
+            <li>If you say run, the approval is stored for that exact query.</li>
+            <li>The worker runs it, with the longer time limit.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Save and share</h3>
+          <ol>
+            <li>Save an answer. Its question, query and chart stay together.</li>
+            <li>Run it again later. The dates move forward, and the checks are made again.</li>
+            <li>Change the chart by hand, without a model call.</li>
+            <li>Share a link. The reader has to sign in and be allowed every table the conversation read.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Dashboard refresh</h3>
+          <ol>
+            <li>Every minute the scheduler looks for dashboards that are due. A schedule can run at most once an hour.</li>
+            <li>Each report is claimed first, so two clicks on refresh run it once.</li>
+            <li>The saved SQL runs with the owner’s access and scan limit, read fresh each time.</li>
+            <li>If it fails or is over the limit, the last result stays and the report says why.</li>
+            <li>If insights are on, the model writes one line about the new result.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Feedback to verified example</h3>
+          <ol>
+            <li>You rate an answer up or down, with a comment if you like.</li>
+            <li>An admin reviews it next to every step the agent took.</li>
+            <li>The admin approves a question and its SQL as a verified example. The SQL is checked first.</li>
+            <li>The agent follows the example when a similar question comes up.</li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <section id="engineering" class="section section--white" aria-labelledby="engineering-title">
+      <div class="wrap">
+        <h2 id="engineering-title">Engineering</h2>
+        <p class="section__lede">A wrong sentence can be corrected. A query that has run can’t be taken back. Most of the
+          work went into what happens between the model’s SQL and the database.</p>
+
+        <article class="split note">
+          <h3>Rules in code, not in the prompt</h3>
+          <div>
+            <p>The prompt tells the model to write a single read-only SELECT. Nothing relies on it. The database login has no right to write. When an admin connects another database, the app refuses a login that can. The SQL is then parsed and turned away if
+              it isn’t exactly one SELECT, if it locks rows, or if it calls a function that could reach around the checks.</p>
+            <p>Next come the tables and columns this person may see, a cap of 1,000 rows, and an estimate of how many rows
+              the database would read, taken from its own query plan. Over the person’s limit, the query stops and asks.
+              A timeout sits behind all of it.</p>
+            <p>Every query takes this route, whether it came from the agent, an admin’s edit, a saved query or a dashboard.
+              Checking a query and running it are separate calls, and the run never trusts the earlier check: it does all
+              of it again. Each call leaves one audit record, and so does a query that was refused.</p>
+            <p>Staff don’t get the query behind an answer. The server removes it from every response, even when
+              the model writes it into a sentence.</p>
+          </div>
+        </article>
+
+        <article class="split note">
+          <h3>A hand-written agent loop</h3>
+          <div>
+            <p>The loop is about 550 lines on the Anthropic SDK. It calls the model, runs the <a href="#tools">tools</a> it asked for, stores the results and calls again. After 25 calls without an answer or a question for a person, the turn fails with a plain message instead of running up a bill.</p>
+            <p>The history only ever grows. Nothing in it is edited afterwards, so the prompt cache stays valid from one
+              call to the next. Today’s date goes in the question and not in the instructions, for the same reason.</p>
+            <p>When the agent needs a person, the turn is saved in the database and the loop ends. Nothing sits in memory
+              waiting. The reply can come hours later, or after a restart, and the turn goes on from the same place. If two
+              replies arrive at once, the first one claims the turn and the second is turned away.</p>
+          </div>
+        </article>
+
+        <article class="split note">
+          <h3>Approval is exact</h3>
+          <div>
+            <p>A go-ahead is stored as a fingerprint of the query, the person and the database. The model can’t get one
+              query approved and then run another, because the other has a different fingerprint.</p>
+            <table class="table table--covered">
+              <thead><tr><th scope="col">What changed since the go-ahead</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><td>Spaces, line breaks or comments</td><td>Still covered</td></tr>
+                <tr><td>Capital letters in a table’s name</td><td>Still covered</td></tr>
+                <tr><td>It’s tomorrow, so the date moved</td><td>Still covered</td></tr>
+                <tr><td>7 days became 14</td><td><strong>Asks again</strong></td></tr>
+                <tr><td>Another person asks for the same query</td><td><strong>Asks again</strong></td></tr>
+                <tr><td>The same query on the other database</td><td><strong>Asks again</strong></td></tr>
+              </tbody>
+            </table>
+            <p>The date is left out on purpose. A saved report over “the last 14 days” would otherwise need a new approval
+              every morning. The price is that an approval has no end date, and it still holds if the table grows. Running a saved query or edited SQL yourself is
+              stricter: over the limit, it asks every time.</p>
+          </div>
+        </article>
+
+        <article class="split note">
+          <h3>Knowing when not to call the model</h3>
+          <div>
+            <p>A dashboard refresh doesn’t ask the question again. It reruns the saved SQL, so the same report can’t come
+              back with a different query one morning. The only model call is an optional one-line insight, and if that call
+              fails the report refreshes without it.</p>
+            
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="evals" class="wrap section" aria-labelledby="evals-title">
+      <h2 id="evals-title">Evals</h2>
+      <p class="section__lede">The evals run the agent’s query and compare the rows with a reference query’s rows. No model
+        judges the wording.</p>
+      <div class="split split--tight split--even">
+        <div>
+          <table class="table table--numbers">
+            <thead><tr><td></td><th scope="col">PLANT_DB</th><th scope="col">QUALITY_DB</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Questions written</th><td>108</td><td>105</td></tr>
+              <tr><th scope="row">Run in this sample</th><td>18</td><td>17</td></tr>
+              <tr><th scope="row">Passed</th><td>16 (17 after a fix)</td><td>17</td></tr>
+              <tr><th scope="row">Median time to answer</th><td>11.1 s</td><td>10.0 s</td></tr>
+              <tr><th scope="row">Average cost per question</th><td>$0.034</td><td>$0.022</td></tr>
+            </tbody>
+          </table>
+          <p class="limits">35 of 213 questions were run, on 26 December 2026. 33 passed, and one more passed after a fix.
+            The full set has never been run, so read this as a sample, not a score.</p>
+        </div>
+        <div>
+          <h3>What else to know about these numbers</h3>
+          <ul class="bullets">
+            <li>12 of the 35 ran twice, because the connection to the model service dropped the first time. For
+              those, the table uses the second run.</li>
+            <li>Only 5 of the 35 ran again after the fix.</li>
+            <li>Costs are at Sonnet 5.5 prices.</li>
+            <li>Some questions can’t be graded on rows. Chart changes are graded on the chart. For “no data” questions,
+              nothing should come back. Some only check that the agent stopped to ask.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="stories">
+        <article>
+          <h3>Fixed: the query that ran until the limit</h3>
+          <p>On one question the model had its rows and kept calling tools anyway, until it hit the limit of 25 calls and
+            the turn failed. Now the loop doesn’t run the same SQL again once it has given its rows, and the rules say to answer at that point. The same question took 4 calls. Single wasted calls still happen, as the <a href="#trace">turn above</a> shows.</p>
+        </article>
+        <article>
+          <h3>Still failing: asking too early</h3>
+          <p>Asked for events at each coil yard, the model requests a go-ahead before it has narrowed the query to the
+            yards. The narrowed query then needs a second go-ahead, which the test doesn’t allow. Nothing unsafe happens,
+            but the person is asked twice.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="decisions" class="wrap section" aria-labelledby="decisions-title">
+      <h2 id="decisions-title">Decisions and trade-offs</h2>
+      <p class="section__lede">What I chose, what I turned down, and why.</p>
+      <ul class="decisions">
+        <li><h3>A hand-written loop on the Anthropic SDK</h3><p class="over">Instead of LangGraph or PydanticAI</p>
+          <p>This is one agent, not a graph. I get full control of pauses, steps and checks, and in return I own about 550 lines.</p></li>
+        <li><h3>Approval tied to the exact query</h3><p class="over">Instead of a general “allow large queries”</p>
+          <p>The model can’t get one query approved and run another.</p></li>
+        <li><h3>An estimate from the database’s own plan</h3><p class="over">Instead of only a timeout</p>
+          <p>The person decides before the database does the work. The estimate can be too low for some joins, so the timeout stays as a backstop. The 3-day query at the top is one: it really reads about 20,700 rows, not 17,285.</p></li>
+        <li><h3>The query removed on the server for staff</h3><p class="over">Instead of hiding it in the browser</p>
+          <p>The browser never gets the query, so there is nothing to find there.</p></li>
+        <li><h3>Refreshes run as the dashboard’s owner</h3><p class="over">Instead of as the viewer or the system</p>
+          <p>Each dashboard has one set of access rules and one scan limit. Viewers must be allowed to see every table anyway.</p></li>
+        <li><h3>A <code>{today}</code> placeholder in saved SQL</h3><p class="over">Instead of dates written by the model</p>
+          <p>A saved “last 14 days” moves forward, and its approval still holds.</p></li>
+        <li><h3>The table list in the prompt, with tools to look up columns</h3><p class="over">Instead of a vector search</p>
+          <p>There are at most 10 tables per database, and they fit easily.</p></li>
+        <li><h3>One database per conversation</h3><p class="over">Instead of switching midway</p>
+          <p>Each conversation has one set of tables and one set of rules.</p></li>
+      </ul>
+    </section>
+
+    <section id="next" class="wrap section split" aria-labelledby="next-title">
+      <div>
+        <h2 id="next-title">Planned, not built</h2>
+        <p class="section__lede">Asking, reusing and dashboards work today. These come next.</p>
+      </div>
+      <ul class="bullets bullets--large">
+        <li>Alerts and digests</li>
+        <li>Questions across databases</li>
+        <li>More database engines, SQL Server first</li>
+        <li>A sandbox for Python analysis</li>
+        <li>An MCP server, so other assistants can use it</li>
+      </ul>
+    </section>
+
+    <section id="about" class="section section--white" aria-labelledby="about-title">
+      <div class="wrap">
+        <h2 id="about-title">About</h2>
+        <div class="split split--tight split--even">
+          <div>
+            <p class="about__name">Abhimanyu Dasarwar</p>
+            <p class="about__role">Data scientist and AI engineer</p>
+            <p>I'm a data scientist at AM/NS India. I built and shipped two production RAG systems there
+              on LangChain and LangGraph, deployed LLM inference on-premise with Ollama so sensitive
+              documents stay inside the network, and replaced spot checks with golden-set evaluation in
+              DeepEval. Before that I built recommendation models at Primal Infosys and worked as an
+              application development analyst at Accenture.</p>
+            <p>B.Tech, Vishwakarma Institute of Technology. PG Diploma in Data Science,
+              IIIT Bangalore. Certificates include the Agentic AI Masterclass (Vishwa Technology, 2026) and
+              AWS Certified Cloud Practitioner (2025).</p>
+            <ul class="about__links">
+              <li><a href="https://github.com/Abhimanyu9539/SelectAI">The code on GitHub</a></li>
+              <li><a href="https://github.com/Abhimanyu9539/SelectAI#readme">The README</a></li>
+              <li><a href="https://www.linkedin.com/in/abhimanyu-dasarwar/">LinkedIn</a></li>
+              <li><a href="https://abhimanyu9539.github.io/complaint-management-system/">Resolvr, my earlier project</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Built with</h3>
+            <dl class="stack">
+              <div><dt>Agent</dt><dd>Anthropic Python SDK, with a hand-written loop</dd></div>
+              <div><dt>Model</dt><dd>Claude Sonnet 5.5, through OpenRouter</dd></div>
+              <div><dt>SQL checks</dt><dd>sqlglot, PostgreSQL query plans</dd></div>
+              <div><dt>API</dt><dd>FastAPI with server-sent events, Python 3.12</dd></div>
+              <div><dt>Databases</dt><dd>PostgreSQL 16, SQLAlchemy, Alembic</dd></div>
+              <div><dt>Jobs and cache</dt><dd>Celery, Redis</dd></div>
+              <div><dt>Tracing</dt><dd>OpenTelemetry, Jaeger</dd></div>
+              <div><dt>Frontend</dt><dd>Next.js 16, React 19, Tailwind 4, TanStack, ECharts</dd></div>
+              <div><dt>Tests</dt><dd>pytest, Vitest</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Select AI, built by Abhimanyu Dasarwar</p>
+  </footer>
+
+  <script type="module" src="line.js" onerror="document.documentElement.className = 'no-js'"></script>
+</body>
+</html>

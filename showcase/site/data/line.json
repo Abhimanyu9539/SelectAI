@@ -1,0 +1,559 @@
+{
+  "captured_at": "2026-12-26T05:08:49+00:00",
+  "model": "anthropic/claude-sonnet-5.5",
+  "today": "2026-12-20",
+  "scan_limit": 100000,
+  "normal_scan_limit": 5000000,
+  "attempts": 1,
+  "question": "What was the average coil temperature at each mill, for coils produced in the last 7 days?",
+  "pause": {
+    "sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 7 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name",
+    "reason": "Temperature readings live in coil_events, the largest table, and must be joined to coils from the last 7 days.",
+    "tables": [
+      "coil_events",
+      "coils",
+      "mills"
+    ],
+    "narrower": {
+      "sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 3 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name",
+      "label": "Last 3 days only",
+      "rows_scanned_estimate": 17285
+    },
+    "scan_limit": 100000,
+    "estimated_time": "under a second",
+    "rows_scanned_estimate": 155524
+  },
+  "steps_before": [
+    "Read schema · 8 tables matched",
+    "Wrote SQL",
+    "Needs your go-ahead"
+  ],
+  "endings": {
+    "run": {
+      "steps": [
+        "Go-ahead · run",
+        "Wrote SQL",
+        "Ran it · 0.05 s, 4 rows",
+        "Wrote SQL",
+        "Ran it · 0.00 s, 1 row"
+      ],
+      "answer": {
+        "chart": {
+          "x": "mill",
+          "y": [
+            {
+              "label": "Average temperature (°C)",
+              "style": "solid",
+              "column": "avg_temperature_c"
+            }
+          ],
+          "type": "bar",
+          "title": "Average coil temperature by mill, last 7 days",
+          "reason": "Bar chart compares one value across the mill categories.",
+          "y_unit": "°C",
+          "split_by": null,
+          "highlight": {
+            "note": "Mill 4 is far lower than the other mills",
+            "rule": "lowest y",
+            "column": "avg_temperature_c"
+          }
+        },
+        "title": "Average coil temperature by mill",
+        "answer": "For coils produced in the last 7 days, the average temperature reading was 622.7 °C at Mill 1, 620.1 °C at Mill 2 and 621.7 °C at Mill 3. Mill 4 was far lower at 103.4 °C. That gap is worth checking, because Mill 4 may be measuring at a different stage or location, or it may be a data issue.",
+        "result_id": "56b4cfcc-4bdd-4ec1-9d36-5a5b4ad768d5",
+        "follow_ups": [
+          "Why is Mill 4's average temperature so low? Which locations are its readings taken at?",
+          "How does the average temperature by mill change day by day?",
+          "What were the highest and lowest temperature readings at each mill?"
+        ],
+        "tables_used": [
+          "coil_events",
+          "coils",
+          "mills"
+        ]
+      },
+      "query": {
+        "sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 7 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name",
+        "truncated": false,
+        "duration_s": 0.04525309999007732,
+        "rows_returned": 4,
+        "rows_scanned_estimate": 155524
+      },
+      "rows": {
+        "columns": [
+          "mill",
+          "avg_temperature_c"
+        ],
+        "rows": [
+          [
+            "Mill 1",
+            622.7
+          ],
+          [
+            "Mill 2",
+            620.1
+          ],
+          [
+            "Mill 3",
+            621.7
+          ],
+          [
+            "Mill 4",
+            103.4
+          ]
+        ]
+      }
+    },
+    "narrower": {
+      "steps": [
+        "Go-ahead · narrower",
+        "Wrote SQL",
+        "Ran it · 0.00 s, 4 rows",
+        "Wrote SQL",
+        "Ran it · 0.00 s, 1 row"
+      ],
+      "answer": {
+        "chart": {
+          "x": "mill",
+          "y": [
+            {
+              "label": "Avg temperature (°C)",
+              "style": "solid",
+              "column": "avg_temperature_c"
+            }
+          ],
+          "type": "bar",
+          "title": "Average coil temperature by mill, last 3 days",
+          "reason": "Bar chart compares a single average across mill categories.",
+          "y_unit": "°C",
+          "split_by": null,
+          "highlight": {
+            "note": "Mill 4 is far cooler than the others",
+            "rule": "lowest y",
+            "column": "avg_temperature_c"
+          }
+        },
+        "title": "Average coil temperature by mill",
+        "answer": "The full 7-day query was over the scan limit, so I ran the narrower version you chose, which covers coils produced in the last 3 days. Average temperature readings were Mill 1 619.7 °C, Mill 2 621.4 °C, Mill 3 621.0 °C and Mill 4 105.9 °C. Mill 4 is far cooler than the other three, which may be worth checking.",
+        "result_id": "80160a13-a322-4958-b4f5-235ab54d2cae",
+        "follow_ups": [
+          "Why is Mill 4's average temperature so low?",
+          "How does the average temperature trend day by day for each mill?",
+          "What is the full 7-day average if I approve the larger scan?"
+        ],
+        "tables_used": [
+          "coil_events",
+          "coils",
+          "mills"
+        ]
+      },
+      "query": {
+        "sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 3 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name",
+        "truncated": false,
+        "duration_s": 0.0035605999873951077,
+        "rows_returned": 4,
+        "rows_scanned_estimate": 17285
+      },
+      "rows": {
+        "columns": [
+          "mill",
+          "avg_temperature_c"
+        ],
+        "rows": [
+          [
+            "Mill 1",
+            619.7
+          ],
+          [
+            "Mill 2",
+            621.4
+          ],
+          [
+            "Mill 3",
+            621.0
+          ],
+          [
+            "Mill 4",
+            105.9
+          ]
+        ]
+      }
+    },
+    "cancel": {
+      "steps": [
+        "Go-ahead · cancelled"
+      ],
+      "answer": {
+        "chart": null,
+        "title": "Query cancelled",
+        "answer": "Nothing was run. The query would have scanned about 155,000 rows, which is over your 100,000 row limit, and you cancelled it.",
+        "result_id": null,
+        "follow_ups": [
+          "Can you show average coil temperature per mill for the last 3 days only?",
+          "How many coils did each mill roll in the last 7 days?",
+          "What was the average temperature reading for one specific mill?"
+        ],
+        "tables_used": []
+      },
+      "query": null,
+      "rows": null
+    }
+  },
+  "run_tool_calls": [
+    {
+      "model_sends": "search_schema",
+      "input": {
+        "terms": [
+          "temperature",
+          "coil",
+          "mill"
+        ]
+      }
+    },
+    {
+      "model_sends": "describe_tables",
+      "input": {
+        "tables": [
+          "coil_events",
+          "coils"
+        ]
+      }
+    },
+    {
+      "app_returns": {
+        "tables": [
+          {
+            "name": "coils",
+            "description": "One row per finished steel coil, with its weight in tonnes and its size in mm.",
+            "matched_columns": [
+              "coil_id",
+              "coil_number",
+              "mill_id"
+            ],
+            "strength": "strong"
+          },
+          {
+            "name": "mills",
+            "description": "One row per rolling mill in the plant, with its rated capacity in tonnes per day.",
+            "matched_columns": [
+              "mill_id",
+              "mill_code",
+              "mill_type"
+            ],
+            "strength": "strong"
+          },
+          {
+            "name": "coil_events",
+            "description": "One row per tracking event in a coil's life, such as rolling, a temperature reading or dispatch; this is the largest table.",
+            "matched_columns": [
+              "coil_id",
+              "temperature_c"
+            ],
+            "strength": "strong"
+          },
+          {
+            "name": "coil_scrap",
+            "description": "Weight of finished coil scrapped, in tonnes, one row per scrapped coil.",
+            "matched_columns": [
+              "coil_id",
+              "mill_id"
+            ],
+            "strength": "strong"
+          },
+          {
+            "name": "daily_production",
+            "description": "Actual output in tonnes, one row per mill, shift and day; compare it with production_plan for plan versus actual.",
+            "matched_columns": [
+              "mill_id",
+              "coils_produced"
+            ],
+            "strength": "strong"
+          },
+          {
+            "name": "downtime_events",
+            "description": "One row per stoppage of a mill, with its length in minutes.",
+            "matched_columns": [
+              "mill_id"
+            ],
+            "strength": "strong"
+          },
+          {
+            "name": "production_plan",
+            "description": "Planned output in tonnes, one row per mill, shift and day.",
+            "matched_columns": [
+              "mill_id"
+            ],
+            "strength": "strong"
+          },
+          {
+            "name": "slab_rejections",
+            "description": "Slabs rejected before rolling, one row per rejected slab; count rows for the number of rejections.",
+            "matched_columns": [
+              "mill_id"
+            ],
+            "strength": "strong"
+          }
+        ],
+        "glossary": []
+      },
+      "is_error": false
+    },
+    {
+      "app_returns": {
+        "tables": [
+          {
+            "name": "coil_events",
+            "description": "One row per tracking event in a coil's life, such as rolling, a temperature reading or dispatch; this is the largest table.",
+            "row_count_estimate": 138240,
+            "columns": [
+              {
+                "name": "event_id",
+                "type": "bigint",
+                "primary_key": true,
+                "references": null,
+                "description": "Event identifier (primary key)."
+              },
+              {
+                "name": "coil_id",
+                "type": "integer",
+                "primary_key": false,
+                "references": "coils.coil_id",
+                "description": "Coil the event belongs to (references coils)."
+              },
+              {
+                "name": "event_time",
+                "type": "timestamp without time zone",
+                "primary_key": false,
+                "references": null,
+                "description": "Date and time of the event."
+              },
+              {
+                "name": "event_type",
+                "type": "character varying",
+                "primary_key": false,
+                "references": null,
+                "description": "Kind of event: 'rolled', 'coiled', 'temperature reading', 'inspected', 'weighed', 'moved', 'packed' or 'dispatched'."
+              },
+              {
+                "name": "location",
+                "type": "character varying",
+                "primary_key": false,
+                "references": null,
+                "description": "Place in the plant where the event happened."
+              },
+              {
+                "name": "temperature_c",
+                "type": "numeric",
+                "primary_key": false,
+                "references": null,
+                "description": "Coil temperature in °C, set only for 'temperature reading' events and empty otherwise."
+              }
+            ]
+          },
+          {
+            "name": "coils",
+            "description": "One row per finished steel coil, with its weight in tonnes and its size in mm.",
+            "row_count_estimate": 17280,
+            "columns": [
+              {
+                "name": "coil_id",
+                "type": "integer",
+                "primary_key": true,
+                "references": null,
+                "description": "Coil identifier (primary key)."
+              },
+              {
+                "name": "coil_number",
+                "type": "character varying",
+                "primary_key": false,
+                "references": null,
+                "description": "Coil number printed on the coil, such as 'C261208M3A007'; QUALITY_DB refers to coils by this number."
+              },
+              {
+                "name": "mill_id",
+                "type": "integer",
+                "primary_key": false,
+                "references": "mills.mill_id",
+                "description": "Mill that rolled the coil (references mills)."
+              },
+              {
+                "name": "shift_id",
+                "type": "integer",
+                "primary_key": false,
+                "references": "shifts.shift_id",
+                "description": "Shift in which the coil was rolled (references shifts)."
+              },
+              {
+                "name": "grade_id",
+                "type": "integer",
+                "primary_key": false,
+                "references": "steel_grades.grade_id",
+                "description": "Steel grade of the coil (references steel_grades)."
+              },
+              {
+                "name": "prod_date",
+                "type": "date",
+                "primary_key": false,
+                "references": null,
+                "description": "Day the coil was produced."
+              },
+              {
+                "name": "weight_t",
+                "type": "numeric",
+                "primary_key": false,
+                "references": null,
+                "description": "Coil weight in tonnes."
+              },
+              {
+                "name": "thickness_mm",
+                "type": "numeric",
+                "primary_key": false,
+                "references": null,
+                "description": "Strip thickness in mm."
+              },
+              {
+                "name": "width_mm",
+                "type": "integer",
+                "primary_key": false,
+                "references": null,
+                "description": "Strip width in mm."
+              },
+              {
+                "name": "status",
+                "type": "character varying",
+                "primary_key": false,
+                "references": null,
+                "description": "Where the coil is now: 'in stock', 'dispatched' or 'scrapped'."
+              }
+            ]
+          }
+        ],
+        "unknown": []
+      },
+      "is_error": false
+    },
+    {
+      "model_sends": "run_sql",
+      "input": {
+        "sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 7 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name"
+      }
+    },
+    {
+      "app_returns": {
+        "error": "This query would scan about 155,524 rows, over the scan limit of 100,000. Call request_go_ahead with this SQL, a one-line reason, and a narrower query."
+      },
+      "is_error": true
+    },
+    {
+      "model_sends": "request_go_ahead",
+      "input": {
+        "sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 7 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name",
+        "reason": "Temperature readings live in coil_events, the largest table, and must be joined to coils from the last 7 days.",
+        "narrower_sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 3 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name",
+        "narrower_label": "Last 3 days only"
+      }
+    },
+    {
+      "app_returns": {
+        "decision": "run",
+        "note": "The user approved this exact SQL. Call run_sql with it unchanged."
+      },
+      "is_error": false
+    },
+    {
+      "model_sends": "run_sql",
+      "input": {
+        "sql": "SELECT m.name AS mill, ROUND(AVG(e.temperature_c),1) AS avg_temperature_c FROM coil_events e JOIN coils c ON c.coil_id=e.coil_id JOIN mills m ON m.mill_id=c.mill_id WHERE e.event_type='temperature reading' AND e.temperature_c IS NOT NULL AND c.prod_date >= DATE '{today}' - 7 AND c.prod_date < DATE '{today}' GROUP BY m.name ORDER BY m.name"
+      }
+    },
+    {
+      "app_returns": {
+        "result_id": "56b4cfcc-4bdd-4ec1-9d36-5a5b4ad768d5",
+        "columns": [
+          {
+            "name": "mill",
+            "type": "text"
+          },
+          {
+            "name": "avg_temperature_c",
+            "type": "number"
+          }
+        ],
+        "row_count": 4,
+        "truncated": false,
+        "rows": [
+          [
+            "Mill 1",
+            622.7
+          ],
+          [
+            "Mill 2",
+            620.1
+          ],
+          [
+            "Mill 3",
+            621.7
+          ],
+          [
+            "Mill 4",
+            103.4
+          ]
+        ],
+        "stats": [
+          {
+            "name": "mill",
+            "non_null": 4,
+            "distinct": 4,
+            "min": "Mill 1",
+            "max": "Mill 4",
+            "sum": null
+          },
+          {
+            "name": "avg_temperature_c",
+            "non_null": 4,
+            "distinct": 4,
+            "min": 103.4,
+            "max": 622.7,
+            "sum": 1967.9
+          }
+        ]
+      },
+      "is_error": false
+    },
+    {
+      "model_sends": "run_sql",
+      "input": {
+        "sql": "SELECT 1 AS x"
+      }
+    },
+    {
+      "app_returns": {
+        "result_id": "8a7ef28b-463d-4b43-96ae-55ac024a0a01",
+        "columns": [
+          {
+            "name": "x",
+            "type": "number"
+          }
+        ],
+        "row_count": 1,
+        "truncated": false,
+        "rows": [
+          [
+            1
+          ]
+        ],
+        "stats": [
+          {
+            "name": "x",
+            "non_null": 1,
+            "distinct": 1,
+            "min": 1,
+            "max": 1,
+            "sum": 1.0
+          }
+        ]
+      },
+      "is_error": false
+    }
+  ]
+}
