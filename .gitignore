@@ -12,3 +12,4 @@ node_modules/
 .claude/
 docs/
 celerybeat-schedule*
+showcase/recording/out/

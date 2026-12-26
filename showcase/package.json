@@ -1,0 +1,19 @@
+{
+  "name": "selectai-showcase",
+  "private": true,
+  "type": "module",
+  "description": "The Select AI project page (site/) and the tooling that records its demo (recording/).",
+  "scripts": {
+    "serve": "python -m http.server 4173 --directory site",
+    "record": "node recording/record.mjs",
+    "post": "node recording/postprocess.mjs",
+    "trace": "node recording/trace.mjs"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "5.3.0",
+    "playwright": "1.65.2"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true
+  }
+}

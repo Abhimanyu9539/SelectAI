@@ -25,6 +25,7 @@
     <nav class="wrap topbar__inner" aria-label="Sections">
       <a class="brand" href="#top"><img src="assets/favicon.svg" alt="" width="28" height="28">Select AI</a>
       <ul class="topbar__links">
+        <li><a href="#demo">Demo</a></li>
         <li><a href="#tools">Tools</a></li>
         <li><a href="#architecture">Architecture</a></li>
         <li><a href="#workflows">Workflows</a></li>
@@ -45,7 +46,8 @@
           <a href="https://abhimanyu9539.github.io/complaint-management-system/">Resolvr</a>, my earlier project, drafts
           support replies and checks every claim in them. This one had to be trusted to act.</p>
         <div class="hero__actions">
-          <a class="btn btn--primary" href="https://github.com/Abhimanyu9539/SelectAI">Code on GitHub</a>
+          <a class="btn btn--primary" href="#demo">Watch the demo</a>
+          <a class="btn" href="https://github.com/Abhimanyu9539/SelectAI">Code on GitHub</a>
           <a class="btn" href="#engineering">How the checks work</a>
         </div>
       </div>
@@ -141,6 +143,16 @@ GROUP BY m.name ORDER BY m.name</code></pre>
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="demo" class="wrap section" aria-labelledby="demo-title">
+      <h2 id="demo-title">The demo</h2>
+      <p class="section__lede">The real app, start to finish, with the real model. Just under three minutes.</p>
+      <figure class="figure">
+        <video class="video" controls preload="metadata" playsinline width="1920" height="1350" poster="assets/demo-poster.jpg" aria-label="Demo of Select AI, with captions and no sound">
+          <source src="assets/demo.mp4" type="video/mp4">
+        </video>
+      </figure>
     </section>
 
     <section id="what" class="wrap section split" aria-labelledby="what-title">
@@ -260,7 +272,8 @@ GROUP BY m.name ORDER BY m.name</code></pre>
               <p><code>run_sql</code> <code class="sql">SELECT 1 AS x</code></p></div>
             <div class="trace__app"><p class="trace__who">The app</p>
               <p>1 row.</p></div>
-            <p class="trace__note">A wasted call. The model already had its rows. It still does this often: 5 of the 7 runs I checked made one. It reads no table, but it costs one more model call.</p>
+            <p class="trace__note">A wasted call: the model already had its rows. It still does this, in 7 of the 9 questions I checked
+              since. But now the query doesn’t run and the next reply has to be the answer, so it can’t go on.</p>
           </li>
           <li>
             <div class="trace__model"><p class="trace__who">The model</p>
@@ -384,22 +397,37 @@ GROUP BY m.name ORDER BY m.name</code></pre>
         <figcaption>The API and the worker run the same Python code. A large query that someone approved goes to the
           worker, where it may take up to 300 seconds instead of 30. The worker also calls Claude, for the optional insight.</figcaption>
       </figure>
+      <figure class="figure">
+        <a href="assets/trace.jpg"><img class="shot" src="assets/trace.jpg" width="1800" height="1126" loading="lazy" alt="A trace in Jaeger: five calls to the model take almost all of the 15 seconds, and the tools and queries between them take milliseconds"></a>
+        <figcaption>The first question of the demo as a trace. The model takes nearly all of the 15 seconds, and the
+          two queries together take a tenth of one. The fourth model call asked for rows it already had, so the app ran
+          nothing.</figcaption>
+      </figure>
     </section>
 
     <section id="workflows" class="wrap section" aria-labelledby="workflows-title">
       <h2 id="workflows-title">Workflows</h2>
-      <p class="section__lede">Six paths through the app, step by step.</p>
+      <p class="section__lede">Six paths through the app, step by step. The clips are cut from the demo.</p>
       <div class="flows">
-        <article>
+        <article class="flow">
+          <video class="video" controls muted loop playsinline preload="none" width="1280" height="900" poster="assets/clips/ask.jpg" aria-label="A question about daily tonnes is answered with a line chart, then the SQL behind it is shown">
+            <source src="assets/clips/ask.mp4" type="video/mp4">
+          </video>
+          <div>
           <h3>Ask and answer</h3>
           <ol>
-            <li>The agent searches the schema and reads the tables it needs.</li>
-            <li>It writes one SELECT, and the query service checks it and runs it.</li>
+            <li>The agent finds the tables it needs and reads their columns.</li>
+            <li>It writes a SELECT, and the query service checks it and runs it.</li>
             <li>The model gets up to 50 rows and writes a short answer with a chart.</li>
             <li>The app checks that the chart’s columns exist in the result. If they don’t, the model gets one more try.</li>
           </ol>
+          </div>
         </article>
-        <article>
+        <article class="flow">
+          <video class="video" controls muted loop playsinline preload="none" width="1280" height="900" poster="assets/clips/clarify.jpg" aria-label="The app asks which meaning of scrap is meant, and answers after one is picked">
+            <source src="assets/clips/clarify.mp4" type="video/mp4">
+          </video>
+          <div>
           <h3>Clarify</h3>
           <ol>
             <li>A term in the question has more than one meaning in the business glossary.</li>
@@ -407,8 +435,13 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <li>The turn is saved and stops there.</li>
             <li>You pick an option or type your own reply, and the same turn goes on.</li>
           </ol>
+          </div>
         </article>
-        <article>
+        <article class="flow">
+          <video class="video" controls muted loop playsinline preload="none" width="1280" height="900" poster="assets/clips/go-ahead.jpg" aria-label="A large query waits for a go-ahead, shows its SQL, and runs after Run anyway is clicked">
+            <source src="assets/clips/go-ahead.mp4" type="video/mp4">
+          </video>
+          <div>
           <h3>Go-ahead</h3>
           <ol>
             <li>The estimate is over your scan limit, so the query doesn’t run.</li>
@@ -416,8 +449,13 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <li>If you say run, the approval is stored for that exact query.</li>
             <li>The worker runs it, with the longer time limit.</li>
           </ol>
+          </div>
         </article>
-        <article>
+        <article class="flow">
+          <video class="video" controls muted loop playsinline preload="none" width="1280" height="900" poster="assets/clips/save-share.jpg" aria-label="An answer is shared with a staff member, who sees no SQL; after an admin takes away a table, the link refuses">
+            <source src="assets/clips/save-share.mp4" type="video/mp4">
+          </video>
+          <div>
           <h3>Save and share</h3>
           <ol>
             <li>Save an answer. Its question, query and chart stay together.</li>
@@ -425,8 +463,13 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <li>Change the chart by hand, without a model call.</li>
             <li>Share a link. The reader has to sign in and be allowed every table the conversation read.</li>
           </ol>
+          </div>
         </article>
-        <article>
+        <article class="flow">
+          <video class="video" controls muted loop playsinline preload="none" width="1280" height="900" poster="assets/clips/refresh.jpg" aria-label="Two answers are pinned to a dashboard, which gets a daily schedule and is refreshed">
+            <source src="assets/clips/refresh.mp4" type="video/mp4">
+          </video>
+          <div>
           <h3>Dashboard refresh</h3>
           <ol>
             <li>Every minute the scheduler looks for dashboards that are due. A schedule can run at most once an hour.</li>
@@ -435,8 +478,13 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <li>If it fails or is over the limit, the last result stays and the report says why.</li>
             <li>If insights are on, the model writes one line about the new result.</li>
           </ol>
+          </div>
         </article>
-        <article>
+        <article class="flow">
+          <video class="video" controls muted loop playsinline preload="none" width="1280" height="900" poster="assets/clips/feedback.jpg" aria-label="A staff member rates an answer, and an admin reviews its steps and saves it as a verified example">
+            <source src="assets/clips/feedback.mp4" type="video/mp4">
+          </video>
+          <div>
           <h3>Feedback to verified example</h3>
           <ol>
             <li>You rate an answer up or down, with a comment if you like.</li>
@@ -444,6 +492,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
             <li>The admin approves a question and its SQL as a verified example. The SQL is checked first.</li>
             <li>The agent follows the example when a similar question comes up.</li>
           </ol>
+          </div>
         </article>
       </div>
     </section>
@@ -549,9 +598,12 @@ GROUP BY m.name ORDER BY m.name</code></pre>
       </div>
       <div class="stories">
         <article>
-          <h3>Fixed: the query that ran until the limit</h3>
+          <h3>Contained at the second try: running a finished query again</h3>
           <p>On one question the model had its rows and kept calling tools anyway, until it hit the limit of 25 calls and
-            the turn failed. Now the loop doesn’t run the same SQL again once it has given its rows, and the rules say to answer at that point. The same question took 4 calls. Single wasted calls still happen, as the <a href="#trace">turn above</a> shows.</p>
+            the turn failed. First I told it to answer once it has the rows, and refused to run the same SQL twice. A later
+            question still took 16 calls. So now the loop decides: when the model asks for rows it already has, its next
+            reply gets no tools and has to be the answer. The model still asks, but only once: the nine real questions since
+            took 3 to 6 calls each.</p>
         </article>
         <article>
           <h3>Still failing: asking too early</h3>
@@ -644,6 +696,7 @@ GROUP BY m.name ORDER BY m.name</code></pre>
     <p>Select AI, built by Abhimanyu Dasarwar</p>
   </footer>
 
+  <script type="module" src="media.js"></script>
   <script type="module" src="line.js" onerror="document.documentElement.className = 'no-js'"></script>
 </body>
 </html>

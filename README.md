@@ -3,8 +3,8 @@
 Ask a steel plant's databases questions in plain English. An agent writes the SQL, and every query passes the same
 checks before it touches the data.
 
-**[See the project page](https://abhimanyu9539.github.io/SelectAI/)**: a real query you can approve or cancel, the
-agent's tools, the architecture, the evals and the decisions behind them.
+**[See the project page](https://abhimanyu9539.github.io/SelectAI/)**: a real query you can approve or cancel, a
+recorded demo, the agent's tools, the architecture, the evals and the decisions behind them.
 
 The data is synthetic. It was generated for this project: PLANT_DB with 10 production tables and QUALITY_DB with 8
 quality tables.

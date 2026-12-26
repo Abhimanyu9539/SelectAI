@@ -228,6 +228,38 @@ docker compose stop api worker beat web
 - The web image fixes the API address (`http://api:8000`) when it is built. Add `--build` again after changing code.
 - Going back to the API on your machine: the containers seeded the connections with container host names, so after `docker compose stop api worker beat web` run `python -m selectai seed-connections` again from `backend/`.
 
+
+## 15. The project page and its demo recording
+
+The page is in `showcase/site`. A push to `main` that changes it publishes it at https://abhimanyu9539.github.io/SelectAI/.
+
+From `showcase/`:
+
+```powershell
+npm install        # once; includes ffmpeg
+npm run serve      # the page at http://localhost:4173
+npm run record     # films the demo in the running app: COSTS MONEY (about $0.20); needs DEMO_PASSWORD and the accounts below
+npm run record -- --only 4,5,6   # some scenes only, to rehearse
+npm run trace      # the trace picture; run it soon after record, because Jaeger keeps traces in memory
+npm run post       # makes the video, the clips and their stills from the recording
+```
+
+From `backend/`, with the virtual environment active:
+
+```powershell
+$env:DEMO_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(18))"
+python ../showcase/recording/demo_data.py setup      # makes the two demo accounts; run it before every full recording
+python ../showcase/recording/demo_data.py password   # sets a new DEMO_PASSWORD, keeping what they made
+python ../showcase/recording/demo_data.py ask-again  # forgets their go-aheads, so a large query stops again
+python ../showcase/recording/demo_data.py usage      # dollars billed on the OpenRouter key so far
+python ../showcase/recording/demo_data.py clean      # deletes the two accounts and everything they made
+python ../showcase/capture/capture_line.py           # the saved run at the top of the page: COSTS MONEY (about $0.06)
+```
+
+- `record` needs the API, the worker and the web app running (steps 9, 10 and 12), with this virtual environment active.
+- The questions are about the last days, so rebuild the plant databases first (step 3), then sync the schemas (step 7).
+- Look at every contact sheet in `showcase/recording/out/` before publishing a new video.
+
 ---
 
 When a new command is added to the backend, add it to this file in the step where it belongs.
